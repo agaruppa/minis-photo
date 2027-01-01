@@ -27,10 +27,19 @@ internal fun RenameFileDialog(
     currentName: String,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
+    hint: String? = null,
 ) {
     val nameWithoutExt = currentName.substringBeforeLast('.')
     val ext = currentName.substringAfterLast('.', "")
     var newName by remember { mutableStateOf(nameWithoutExt) }
+    val trimmedName = newName.trim()
+    val invalid = newName.contains('/') ||
+        newName.contains(':') ||
+        newName.contains('\\') ||
+        trimmedName == "." ||
+        trimmedName == ".."
+    val invalidText = stringResource(R.string.rename_file_invalid)
+    val supporting: String? = if (invalid) invalidText else hint
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rename_file_title)) },
@@ -41,6 +50,8 @@ internal fun RenameFileDialog(
                     onValueChange = { newName = it },
                     label = { Text(stringResource(R.string.rename_file_hint)) },
                     singleLine = true,
+                    isError = invalid,
+                    supportingText = if (supporting != null) { { Text(supporting) } } else null,
                     modifier = Modifier.fillMaxWidth(),
                     suffix = if (ext.isNotEmpty()) { { Text(".$ext", color = MaterialTheme.colorScheme.outline) } } else null
                 )
@@ -53,7 +64,7 @@ internal fun RenameFileDialog(
                     onConfirm(finalName)
                     onDismiss()
                 },
-                enabled = newName.isNotBlank() && newName.trim() != nameWithoutExt
+                enabled = newName.isNotBlank() && !invalid && trimmedName != nameWithoutExt
             ) {
                 Text(stringResource(R.string.action_rename))
             }

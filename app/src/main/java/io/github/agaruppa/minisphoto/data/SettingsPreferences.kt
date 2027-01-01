@@ -19,7 +19,7 @@ enum class NavLabelMode { ALWAYS, SELECTED_ONLY, HIDDEN }
 enum class StartupTab(val pageIndex: Int) { MEDIA(0), ALBUMS(1), FAVORITES(2), LIBRARY(3), VAULT(4) }
 
 val DEFAULT_SELECTION_PILL_ACTIONS = listOf("share", "move", "favorite", "lock", "delete")
-val ALL_SELECTION_PILL_ACTIONS = listOf("share", "move", "copy", "favorite", "lock", "delete", "delete_permanent", "select_all")
+val ALL_SELECTION_PILL_ACTIONS = listOf("share", "move", "copy", "rename", "favorite", "lock", "delete", "delete_permanent", "select_all")
 val DEFAULT_VIEWER_BOTTOM_ACTIONS = listOf("share", "favorite", "edit", "lock", "delete")
 val ALL_VIEWER_BOTTOM_ACTIONS = listOf("share", "favorite", "edit", "move", "copy", "rename", "lock", "delete")
 enum class PreferredEditor { ALWAYS_ASK, BUILT_IN, EXTERNAL }

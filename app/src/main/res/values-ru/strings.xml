@@ -706,6 +706,8 @@
     <string name="rename_file_hint">Имя файла</string>
     <string name="toast_rename_success">Переименовано в %1$s</string>
     <string name="toast_rename_failed">Не удалось переименовать файл</string>
+    <string name="rename_file_invalid">Имя файла не может содержать / \\ : или быть . или ..</string>
+    <string name="rename_file_paired_hint">Парный RAW-файл не будет переименован</string>
     <string name="action_repeat">Повтор</string>
     <string name="rescan_media_title">Пересканировать медиа</string>
     <string name="rescan_media_subtitle">Найти в памяти и на SD-карте пропавшие фото</string>

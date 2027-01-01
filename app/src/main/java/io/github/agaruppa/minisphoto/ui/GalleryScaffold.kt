@@ -88,6 +88,7 @@ import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.GridView
@@ -1108,6 +1109,7 @@ internal fun GalleryScaffold(
     var pendingAlbumMedia by remember { mutableStateOf<List<MediaImage>?>(null) }
     var pendingDeleteItems by remember { mutableStateOf<List<MediaImage>?>(null) }
     var pendingPermanentDeleteItems by remember { mutableStateOf<List<MediaImage>?>(null) }
+    var renameTarget by remember { mutableStateOf<MediaImage?>(null) }
     LaunchedEffect(trashFeedback) {
         if (trashFeedback != null) {
             kotlinx.coroutines.delay(1800)
@@ -1255,6 +1257,12 @@ internal fun GalleryScaffold(
             }
             "select_all" -> {
                 selectedIds = activeMedia.mapTo(mutableSetOf()) { it.id }
+            }
+            "rename" -> {
+                val item = activeMedia.firstOrNull { it.id in selectedIds }
+                if (item != null) {
+                    renameTarget = item
+                }
             }
         }
     }
@@ -1530,6 +1538,13 @@ internal fun GalleryScaffold(
                                             leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
                                             onClick = { selectionMenuExpanded = false; executeSelectionAction("copy") }
                                         )
+                                        if (selectedIds.size == 1) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.action_rename)) },
+                                                leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, null) },
+                                                onClick = { selectionMenuExpanded = false; executeSelectionAction("rename") }
+                                            )
+                                        }
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.action_delete_permanently), color = MaterialTheme.colorScheme.error) },
                                             leadingIcon = { Icon(Icons.Outlined.DeleteForever, null, tint = MaterialTheme.colorScheme.error) },
@@ -2693,6 +2708,9 @@ internal fun GalleryScaffold(
         val overflowActions = remember(pillActions) {
             ALL_SELECTION_PILL_ACTIONS.filterNot { it in pillActions }
         }
+        val singleSelection = selectedIds.size == 1
+        val visiblePillActions = if (singleSelection) pillActions else pillActions.filterNot { it == "rename" }
+        val visibleOverflowActions = if (singleSelection) overflowActions else overflowActions.filterNot { it == "rename" }
         Surface(
             color = if (isAmoled) Color(0xFF141414).copy(alpha = 0.96f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -2787,7 +2805,7 @@ internal fun GalleryScaffold(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            pillActions.forEach { actionKey ->
+                            visiblePillActions.forEach { actionKey ->
                                 val icon = selectionActionIcon(actionKey, allSelectedAreFavorites)
                                 val label = stringResource(selectionActionLabelRes(actionKey, allSelectedAreFavorites))
                                 val tint = when {
@@ -2831,7 +2849,7 @@ internal fun GalleryScaffold(
                                         }
                                     )
                                 }
-                                overflowActions.forEach { actionKey ->
+                                visibleOverflowActions.forEach { actionKey ->
                                     val icon = selectionActionIcon(actionKey, allSelectedAreFavorites)
                                     val label = stringResource(selectionActionLabelRes(actionKey, allSelectedAreFavorites))
                                     val isDestructive = actionKey == "delete_permanent"
@@ -2854,7 +2872,7 @@ internal fun GalleryScaffold(
                                         }
                                     )
                                 }
-                                if (overflowActions.isNotEmpty() || (destination == 1 && selectedAlbum != null && selectedIds.size == 1)) {
+                                if (visibleOverflowActions.isNotEmpty() || (destination == 1 && selectedAlbum != null && selectedIds.size == 1)) {
                                     HorizontalDivider()
                                 }
                                 DropdownMenuItem(
@@ -3262,6 +3280,24 @@ internal fun GalleryScaffold(
                     Text(stringResource(R.string.action_cancel))
                 }
             },
+        )
+    }
+
+    renameTarget?.let { item ->
+        RenameFileDialog(
+            currentName = item.name,
+            onDismiss = { renameTarget = null },
+            onConfirm = { newName ->
+                onRenameMedia(item, newName) { updated ->
+                    if (updated != null) {
+                        Toast.makeText(context, context.getString(R.string.toast_rename_success, updated.name), Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, R.string.toast_rename_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                renameTarget = null
+            },
+            hint = if (item.pairedRaw != null) stringResource(R.string.rename_file_paired_hint) else null
         )
     }
 
@@ -4142,6 +4178,7 @@ internal fun selectionActionIcon(
     "share" -> Icons.Outlined.Share
     "move" -> Icons.Outlined.DriveFileMove
     "copy" -> Icons.Outlined.ContentCopy
+    "rename" -> Icons.Outlined.DriveFileRenameOutline
     "favorite" -> if (allSelectedAreFavorites) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder
     "lock" -> Icons.Outlined.Lock
     "delete" -> Icons.Outlined.DeleteOutline
@@ -4157,6 +4194,7 @@ internal fun selectionActionLabelRes(
     "share" -> R.string.selection_action_share
     "move" -> R.string.selection_action_move
     "copy" -> R.string.selection_action_copy
+    "rename" -> R.string.action_rename
     "favorite" -> if (allSelectedAreFavorites) R.string.action_unfavorite else R.string.selection_action_favorite
     "lock" -> R.string.selection_action_lock
     "delete" -> R.string.selection_action_delete

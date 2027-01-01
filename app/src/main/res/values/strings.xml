@@ -716,6 +716,8 @@
     <string name="rename_file_hint">File name</string>
     <string name="toast_rename_success">Renamed to %1$s</string>
     <string name="toast_rename_failed">Could not rename file</string>
+    <string name="rename_file_invalid">A file name can\'t contain / \\ : or be . or ..</string>
+    <string name="rename_file_paired_hint">The paired RAW file will keep its name</string>
     <string name="action_repeat">Repeat</string>
     <string name="rescan_media_title">Rescan media</string>
     <string name="rescan_media_subtitle">Scan storage &amp; SD card for missing photos</string>
