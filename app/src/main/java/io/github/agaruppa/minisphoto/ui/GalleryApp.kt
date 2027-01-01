@@ -690,28 +690,20 @@ internal fun GalleryApp(
                     buildMediaAlbums(unlockedDeviceMedia, libraryState.albumCovers)
                         .sortedWith { a, b -> io.github.agaruppa.minisphoto.data.NaturalOrderComparator.compare(a.name, b.name) }
                 }
-                val visibleMedia = remember(
+                // Full media list: grouping (RAW+JPEG) and sorting only.
+                // The folder filter is applied inside GalleryScaffold to the Photos grid only,
+                // so albums, favorites, memories, formats and the folder browser stay complete.
+                val fullMedia = remember(
                     unlockedDeviceMedia,
                     settings.showHiddenItems,
                     hiddenMedia,
                     settings.groupRawJpegPairs,
                     settings.timelineDateSource,
                     requestedType,
-                    libraryState.folderFilterMode,
-                    libraryState.excludedFolders,
-                    libraryState.includedFolders,
                 ) {
-                    val filtered = unlockedDeviceMedia.filter { img ->
-                        shouldIncludeMediaPath(
-                            mediaPath = img.path,
-                            mode = libraryState.folderFilterMode,
-                            excludedFolders = libraryState.excludedFolders,
-                            includedFolders = libraryState.includedFolders,
-                        )
-                    }
                     val canGroupRawPairs = settings.groupRawJpegPairs &&
                         (requestedType == null || requestedType == "*/*" || requestedType == "image/*")
-                    val grouped = if (canGroupRawPairs) io.github.agaruppa.minisphoto.data.groupRawJpegPairs(filtered) else filtered
+                    val grouped = if (canGroupRawPairs) io.github.agaruppa.minisphoto.data.groupRawJpegPairs(unlockedDeviceMedia) else unlockedDeviceMedia
                     if (settings.timelineDateSource == io.github.agaruppa.minisphoto.data.TimelineDateSource.DATE_TAKEN &&
                         (!settings.showHiddenItems || hiddenMedia.isEmpty())
                     ) {
@@ -1011,7 +1003,7 @@ internal fun GalleryApp(
                         onTrashFeedbackChange = { trashFeedback = it },
                         settings = settings,
                         settingsPreferences = settingsPreferences,
-                        images = visibleMedia,
+                        images = fullMedia,
                         trashed = state.trashed,
                         lockedIds = libraryState.lockedMedia,
                         lockedMedia = allLockedMedia,

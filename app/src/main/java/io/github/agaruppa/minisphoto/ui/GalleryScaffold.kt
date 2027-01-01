@@ -933,13 +933,25 @@ internal fun GalleryScaffold(
     }
 
     val displayedFavoritePhotos = remember(favoriteImages, fileSearchQuery) { filterMediaList(favoriteImages, fileSearchQuery) }
-    val displayedMedia = remember(images, fileSearchQuery) { filterMediaList(images, fileSearchQuery) }
-    val displayedPhotos = remember(images, fileSearchQuery) {
-        val allPhotos = images.filterNot { it.isVideo }
+    // Folder filter applies ONLY to the Photos grid. Albums, favorites, memories, formats,
+    // the folder browser and the trash/vault keep working on the full list [images].
+    val photoGridImages = remember(images, folderFilterMode, excludedFolders, includedFolders) {
+        when {
+            // WHITELIST with an empty list means "show everything" (see shouldIncludeMediaPath)
+            folderFilterMode == io.github.agaruppa.minisphoto.data.FolderFilterMode.WHITELIST && includedFolders.isEmpty() -> images
+            folderFilterMode == io.github.agaruppa.minisphoto.data.FolderFilterMode.BLACKLIST && excludedFolders.isEmpty() -> images
+            else -> images.filter {
+                shouldIncludeMediaPath(it.path, folderFilterMode, excludedFolders, includedFolders)
+            }
+        }
+    }
+    val displayedMedia = remember(photoGridImages, fileSearchQuery) { filterMediaList(photoGridImages, fileSearchQuery) }
+    val displayedPhotos = remember(photoGridImages, fileSearchQuery) {
+        val allPhotos = photoGridImages.filterNot { it.isVideo }
         filterMediaList(allPhotos, fileSearchQuery)
     }
-    val displayedVideos = remember(images, fileSearchQuery) {
-        val allVideos = images.filter { it.isVideo }
+    val displayedVideos = remember(photoGridImages, fileSearchQuery) {
+        val allVideos = photoGridImages.filter { it.isVideo }
         filterMediaList(allVideos, fileSearchQuery)
     }
     val displayedItems = remember(mediaFilter, displayedMedia, displayedPhotos, displayedVideos) {
@@ -1620,9 +1632,9 @@ internal fun GalleryScaffold(
                                 onDismissRequest = { mediaFilterMenuExpanded = false }
                             ) {
                                 listOf(
-                                    stringResource(R.string.tab_media) to images.size,
-                                    stringResource(R.string.tab_photos) to images.count { !it.isVideo },
-                                    stringResource(R.string.tab_videos) to images.count { it.isVideo }
+                                    stringResource(R.string.tab_media) to photoGridImages.size,
+                                    stringResource(R.string.tab_photos) to photoGridImages.count { !it.isVideo },
+                                    stringResource(R.string.tab_videos) to photoGridImages.count { it.isVideo }
                                 ).forEachIndexed { index, (title, count) ->
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.filters, title, count)) },
@@ -2078,6 +2090,7 @@ internal fun GalleryScaffold(
                     onRegisterScrollToMedia = { scrollToResolvers["media"] = it },
                   ) { if (selectedIds.isNotEmpty()) toggleSelection(it.id) else if (onPick != null) onPick(it) else { activeViewerSourceKey = "media"; viewerImages = displayedItems; selectedId = it.id; viewerSessionId += 1 } }
                   else if (fileSearchQuery.isNotBlank()) EmptyState(stringResource(R.string.empty_search_files, fileSearchQuery), gridPadding)
+                  else if (photoGridImages.isEmpty() && images.isNotEmpty()) EmptyState(stringResource(R.string.empty_folder_filter), gridPadding)
                   else EmptyState(
                       stringResource(
                           when (mediaFilter) {

@@ -1099,6 +1099,7 @@
     <string name="folder_filter_mode_whitelist">Inclure uniquement</string>
     <string name="folder_filter_blacklist_hint">Les médias de ces dossiers et de leurs sous-dossiers sont masqués dans la galerie.</string>
     <string name="folder_filter_whitelist_hint">Seuls les médias de ces dossiers et de leurs sous-dossiers sont affichés. Tant que la liste est vide, tous les dossiers sont affichés.</string>
+    <string name="empty_folder_filter">Le filtre de dossiers masque toutes les photos. Modifiez-le dans les paramètres du filtre de dossiers</string>
     <string name="no_whitelisted_folders">Aucun dossier dans la liste blanche pour l\'instant — tous les dossiers sont affichés.</string>
     <string name="dialog_add_whitelisted_folder_title">Ajouter un dossier à la liste blanche</string>
     <string name="dialog_choose_album_to_whitelist_title">Choisir l\'album à inclure</string>

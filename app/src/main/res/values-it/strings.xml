@@ -1084,6 +1084,7 @@
     <string name="folder_filter_mode_whitelist">Includi solo</string>
     <string name="folder_filter_blacklist_hint">I media in queste cartelle e nelle loro sottocartelle sono nascosti dalla galleria.</string>
     <string name="folder_filter_whitelist_hint">Sono mostrati solo i media in queste cartelle e nelle loro sottocartelle. Finché è vuoto, sono mostrate tutte le cartelle.</string>
+    <string name="empty_folder_filter">Il filtro cartelle nasconde tutte le foto. Modificalo nelle impostazioni del filtro cartelle</string>
     <string name="no_whitelisted_folders">Ancora nessuna cartella consentita: al momento sono mostrate tutte.</string>
     <string name="dialog_add_whitelisted_folder_title">Consenti cartella</string>
     <string name="dialog_choose_album_to_whitelist_title">Scegli l\'album da includere</string>

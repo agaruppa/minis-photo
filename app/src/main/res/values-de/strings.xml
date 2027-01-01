@@ -1084,6 +1084,7 @@
     <string name="folder_filter_mode_whitelist">Nur diese einbeziehen</string>
     <string name="folder_filter_blacklist_hint">Medien in diesen Ordnern und ihren Unterordnern werden in der Galerie ausgeblendet.</string>
     <string name="folder_filter_whitelist_hint">Nur Medien in diesen Ordnern und ihren Unterordnern werden angezeigt. Solange die Liste leer ist, werden alle Ordner angezeigt.</string>
+    <string name="empty_folder_filter">Der Ordnerfilter blendet alle Fotos aus. Ändere ihn in den Einstellungen für den Ordnerfilter</string>
     <string name="no_whitelisted_folders">Noch keine Ordner in der Positivliste — derzeit werden alle Ordner angezeigt.</string>
     <string name="dialog_add_whitelisted_folder_title">Ordner in Positivliste aufnehmen</string>
     <string name="dialog_choose_album_to_whitelist_title">Album zum Einbeziehen wählen</string>

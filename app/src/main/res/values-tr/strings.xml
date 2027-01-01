@@ -1084,6 +1084,7 @@
     <string name="folder_filter_mode_whitelist">Yalnızca dahil et</string>
     <string name="folder_filter_blacklist_hint">Bu klasörlerdeki ve alt klasörlerindeki medya galeriden gizlenir.</string>
     <string name="folder_filter_whitelist_hint">Yalnızca bu klasörlerdeki ve alt klasörlerindeki medya gösterilir. Liste boşken tüm klasörler gösterilir.</string>
+    <string name="empty_folder_filter">Klasör filtresi tüm fotoğrafları gizliyor. Klasör filtresi ayarlarından değiştirin</string>
     <string name="no_whitelisted_folders">Henüz listede klasör yok — şu anda tüm klasörler gösteriliyor.</string>
     <string name="dialog_add_whitelisted_folder_title">Klasörü listeye ekle</string>
     <string name="dialog_choose_album_to_whitelist_title">Dahil edilecek albümü seç</string>

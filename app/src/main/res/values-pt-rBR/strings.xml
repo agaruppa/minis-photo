@@ -1107,6 +1107,7 @@
     <string name="folder_filter_mode_whitelist">Incluir apenas</string>
     <string name="folder_filter_blacklist_hint">A mídia nessas pastas e nas subpastas fica oculta na galeria.</string>
     <string name="folder_filter_whitelist_hint">Só é exibida a mídia nessas pastas e nas subpastas. Enquanto estiver vazio, todas as pastas são exibidas.</string>
+    <string name="empty_folder_filter">O filtro de pastas está ocultando todas as fotos. Altere-o nas configurações do filtro de pastas</string>
     <string name="no_whitelisted_folders">Ainda não há pastas permitidas — no momento todas são exibidas.</string>
     <string name="dialog_add_whitelisted_folder_title">Permitir pasta</string>
     <string name="dialog_choose_album_to_whitelist_title">Escolher álbum para incluir</string>

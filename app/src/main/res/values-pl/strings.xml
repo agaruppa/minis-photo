@@ -1121,6 +1121,7 @@
     <string name="folder_filter_mode_whitelist">Tylko wybrane</string>
     <string name="folder_filter_blacklist_hint">Multimedia z tych folderów i ich podfolderów są ukryte w galerii.</string>
     <string name="folder_filter_whitelist_hint">Pokazywane są tylko multimedia z tych folderów i ich podfolderów. Dopóki lista jest pusta, pokazywane są wszystkie foldery.</string>
+    <string name="empty_folder_filter">Filtr folderów ukrywa wszystkie zdjęcia. Zmień go w ustawieniach filtra folderów</string>
     <string name="no_whitelisted_folders">Brak folderów na liście dozwolonych — teraz pokazywane są wszystkie foldery.</string>
     <string name="dialog_add_whitelisted_folder_title">Dodaj folder do listy dozwolonych</string>
     <string name="dialog_choose_album_to_whitelist_title">Wybierz album do uwzględnienia</string>

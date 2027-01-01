@@ -1121,6 +1121,7 @@
     <string name="folder_filter_mode_whitelist">Include only</string>
     <string name="folder_filter_blacklist_hint">Media in these folders and their subfolders is hidden from the gallery.</string>
     <string name="folder_filter_whitelist_hint">Only media in these folders and their subfolders is shown. While empty, all folders are shown.</string>
+    <string name="empty_folder_filter">Folder filter hides all photos. Change it in Folder filter settings</string>
     <string name="no_whitelisted_folders">No whitelisted folders yet — all folders are currently shown.</string>
     <string name="dialog_add_whitelisted_folder_title">Whitelist folder</string>
     <string name="dialog_choose_album_to_whitelist_title">Choose album to include</string>

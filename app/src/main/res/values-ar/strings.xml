@@ -1104,6 +1104,7 @@
     <string name="folder_filter_mode_whitelist">تضمين فقط</string>
     <string name="folder_filter_blacklist_hint">تُخفى الوسائط في هذه المجلدات ومجلداتها الفرعية من المعرض.</string>
     <string name="folder_filter_whitelist_hint">تُعرض الوسائط في هذه المجلدات ومجلداتها الفرعية فقط. وعندما تكون القائمة فارغة تُعرض كل المجلدات.</string>
+    <string name="empty_folder_filter">فلتر المجلدات يخفي كل الصور. غيّره في إعدادات فلتر المجلدات</string>
     <string name="no_whitelisted_folders">لا توجد مجلدات في القائمة بعد — تُعرض كل المجلدات حاليًا.</string>
     <string name="dialog_add_whitelisted_folder_title">إضافة مجلد إلى القائمة</string>
     <string name="dialog_choose_album_to_whitelist_title">اختر الألبوم المراد تضمينه</string>

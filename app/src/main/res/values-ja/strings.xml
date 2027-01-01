@@ -1084,6 +1084,7 @@
     <string name="folder_filter_mode_whitelist">指定したもののみ</string>
     <string name="folder_filter_blacklist_hint">これらのフォルダとサブフォルダのメディアはギャラリーに表示されません。</string>
     <string name="folder_filter_whitelist_hint">これらのフォルダとサブフォルダのメディアだけが表示されます。空のときはすべてのフォルダが表示されます。</string>
+    <string name="empty_folder_filter">フォルダフィルターがすべての写真を非表示にしています。フォルダフィルターの設定で変更してください</string>
     <string name="no_whitelisted_folders">指定されたフォルダはまだありません — 現在はすべてのフォルダが表示されています。</string>
     <string name="dialog_add_whitelisted_folder_title">フォルダを表示対象に追加</string>
     <string name="dialog_choose_album_to_whitelist_title">表示するアルバムを選択</string>

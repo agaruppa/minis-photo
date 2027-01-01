@@ -1088,6 +1088,7 @@
     <string name="folder_filter_mode_whitelist">仅包含</string>
     <string name="folder_filter_blacklist_hint">这些文件夹及其子文件夹中的媒体会从图库中隐藏。</string>
     <string name="folder_filter_whitelist_hint">仅显示这些文件夹及其子文件夹中的媒体。列表为空时，显示所有文件夹。</string>
+    <string name="empty_folder_filter">文件夹筛选隐藏了所有照片。请在文件夹筛选设置中更改</string>
     <string name="no_whitelisted_folders">尚无白名单文件夹 —— 当前显示所有文件夹。</string>
     <string name="dialog_add_whitelisted_folder_title">加入白名单的文件夹</string>
     <string name="dialog_choose_album_to_whitelist_title">选择要包含的相册</string>
