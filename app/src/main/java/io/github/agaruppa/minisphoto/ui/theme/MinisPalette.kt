@@ -43,6 +43,17 @@ data class MinisPalette(
         val accentInk = ensureContrast(accent, bg, 3.0f)
         val onAccentInk = ensureContrast(onAccent, accent, 4.5f)
         val container = accent.copy(alpha = if (isDark) 0.24f else 0.16f)
+        // Контейнер «выделения» (secondaryContainer): им M3 красит выбранный FilterChip и
+        // индикатор NavigationBarItem. Раньше здесь стоял surfaceVariant — тот же цвет, что
+        // и фон диалога/листа (surfaceContainerHigh), поэтому выбранный элемент сливался с
+        // фоном, а выбранным читался невыбранный (у него есть рамка outlineVariant).
+        // Тонируем акцентом плотнее, чем primaryContainer: при 0.16 в светлой теме заливка
+        // отличалась от фона всего на 1.2:1 и всё ещё не читалась как выделение.
+        val selectionAlpha = if (isDark) 0.28f else 0.24f
+        val selectionContainer = accent.copy(alpha = selectionAlpha)
+        // Текст на полупрозрачной заливке считаем по фактическому фону под ней: это
+        // surfaceVariant (фон диалога/листа). Порог 4.8 — запас на округление цветов.
+        val onSelection = ensureContrast(accentInk, blend(sv, accent, selectionAlpha), 4.8f)
 
         val base = if (isDark) {
             darkColorScheme(
@@ -52,8 +63,8 @@ data class MinisPalette(
                 onPrimaryContainer = accentInk,
                 secondary = accentInk,
                 onSecondary = onAccentInk,
-                secondaryContainer = sv,
-                onSecondaryContainer = ink,
+                secondaryContainer = selectionContainer,
+                onSecondaryContainer = onSelection,
                 tertiary = accentInk,
                 onTertiary = onAccentInk,
                 tertiaryContainer = container,
@@ -80,8 +91,8 @@ data class MinisPalette(
                 onPrimaryContainer = accentInk,
                 secondary = accentInk,
                 onSecondary = onAccentInk,
-                secondaryContainer = sv,
-                onSecondaryContainer = ink,
+                secondaryContainer = selectionContainer,
+                onSecondaryContainer = onSelection,
                 tertiary = accentInk,
                 onTertiary = onAccentInk,
                 tertiaryContainer = container,
