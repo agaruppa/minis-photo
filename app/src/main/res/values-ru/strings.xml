@@ -425,7 +425,7 @@
     <string name="about_source_label">Исходный код и репозиторий</string>
     <string name="about_source_url">github.com/agaruppa/minis-photo</string>
     <string name="about_license_label">Лицензия</string>
-    <string name="about_license_name">Apache License 2.0 (Open Source)</string>
+    <string name="about_license_name">Apache License 2.0 (открытый исходный код)</string>
     <string name="about_general_info">Общая информация</string>
     <string name="about_arch_title">Архитектура</string>
     <string name="about_arch_desc">100% автономная локальная галерея без разрешений на доступ к сети</string>
