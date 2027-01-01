@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.iris.gallery"
+    namespace = "io.github.agaruppa.minisphoto"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.iris.gallery"
+        applicationId = "io.github.agaruppa.minisphoto"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "0.10.0"
+        versionCode = 1
+        versionName = "1.0.0"
     }
 
     buildFeatures {
