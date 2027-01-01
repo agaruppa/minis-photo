@@ -16,8 +16,8 @@ import androidx.compose.ui.unit.dp
  * одновременно является фоном диалога (`surfaceContainerHigh`). Из-за этого выбранный
  * чип сливался с фоном диалога, а «выбранным» читался невыбранный — у него есть рамка
  * `outline`. Здесь выбранный чип залит акцентом (`primary`), текст — `onPrimary`
- * (контраст ≥ 4.5:1 обеспечивает `MinisPalette.ensureContrast`), невыбранный — без
- * заливки, с приглушённым текстом и тонкой рамкой. Цвета берутся из
+ * (контраст доводится до ≥ 4.5:1 через `MinisPalette.ensureContrast`), невыбранный —
+ * без заливки, с приглушённым текстом и тонкой рамкой. Цвета берутся из
  * `MaterialTheme.colorScheme`, поэтому стиль работает во всех ветках темы
  * (палитра Minis, ручные акценты, MONOCHROME) и в светлой, и в тёмной.
  */
@@ -26,11 +26,11 @@ fun minisFilterChipColors(): SelectableChipColors {
     val cs = MaterialTheme.colorScheme
     return FilterChipDefaults.filterChipColors(
         containerColor = Color.Transparent,
-        labelColor = cs.onSurfaceVariant,
-        iconColor = cs.onSurfaceVariant,
+        labelColor = MinisPalette.ensureContrast(cs.onSurfaceVariant, cs.surfaceContainerHigh, 4.5f),
+        iconColor = MinisPalette.ensureContrast(cs.onSurfaceVariant, cs.surfaceContainerHigh, 4.5f),
         selectedContainerColor = cs.primary,
-        selectedLabelColor = cs.onPrimary,
-        selectedLeadingIconColor = cs.onPrimary,
+        selectedLabelColor = MinisPalette.ensureContrast(cs.onPrimary, cs.primary, 4.5f),
+        selectedLeadingIconColor = MinisPalette.ensureContrast(cs.onPrimary, cs.primary, 4.5f),
     )
 }
 
