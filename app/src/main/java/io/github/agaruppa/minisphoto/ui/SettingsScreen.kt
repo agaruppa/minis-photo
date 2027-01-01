@@ -2885,16 +2885,21 @@ fun ExcludedFoldersDialog(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // Явные цвета: штатный selected-контейнер M3 (secondaryContainer) в палитре
+                    // Minis совпадает с фоном диалога, и выбранный чип был не виден.
                     FilterChip(
                         modifier = Modifier.weight(1f),
                         selected = !isWhitelist,
                         onClick = { onSetFolderFilterMode(io.github.agaruppa.minisphoto.data.FolderFilterMode.BLACKLIST) },
+                        colors = io.github.agaruppa.minisphoto.ui.theme.minisFilterChipColors(),
+                        border = io.github.agaruppa.minisphoto.ui.theme.minisFilterChipBorder(!isWhitelist),
                         label = {
                             Text(
                                 stringResource(R.string.folder_filter_mode_blacklist),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.fillMaxWidth(),
                                 textAlign = TextAlign.Center
@@ -2905,10 +2910,12 @@ fun ExcludedFoldersDialog(
                         modifier = Modifier.weight(1f),
                         selected = isWhitelist,
                         onClick = { onSetFolderFilterMode(io.github.agaruppa.minisphoto.data.FolderFilterMode.WHITELIST) },
+                        colors = io.github.agaruppa.minisphoto.ui.theme.minisFilterChipColors(),
+                        border = io.github.agaruppa.minisphoto.ui.theme.minisFilterChipBorder(isWhitelist),
                         label = {
                             Text(
                                 stringResource(R.string.folder_filter_mode_whitelist),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.fillMaxWidth(),
                                 textAlign = TextAlign.Center

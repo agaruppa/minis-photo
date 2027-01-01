@@ -1083,7 +1083,7 @@
     <string name="folder_filter_title">Фильтр папок</string>
     <string name="folder_filter_desc">Исключать папки или показывать только избранные</string>
     <string name="folder_filter_mode_blacklist">Исключать</string>
-    <string name="folder_filter_mode_whitelist">Только из выбранных</string>
+    <string name="folder_filter_mode_whitelist">Только эти</string>
     <string name="folder_filter_blacklist_hint">Медиа в этих папках и их подпапках скрыты из галереи.</string>
     <string name="folder_filter_whitelist_hint">Показываются только медиа в этих папках и их подпапках. Пока список пуст, показываются все папки.</string>
     <string name="empty_folder_filter">Фильтр папок скрыл все фото. Измените его в настройках фильтра папок</string>
