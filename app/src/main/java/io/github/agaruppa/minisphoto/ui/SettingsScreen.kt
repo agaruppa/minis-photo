@@ -89,7 +89,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import io.github.agaruppa.minisphoto.ui.theme.MinisFilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -824,7 +824,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         ThemeMode.values().forEach { mode ->
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.themeMode == mode,
                                 onClick = { preferences.setThemeMode(mode) },
@@ -1005,13 +1005,13 @@ fun SettingsScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(gridLayoutTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.weight(1f),
                                     selected = settings.photoGridLayout == io.github.agaruppa.minisphoto.data.PhotoGridLayout.MOSAIC,
                                     onClick = { preferences.setPhotoGridLayout(io.github.agaruppa.minisphoto.data.PhotoGridLayout.MOSAIC) },
                                     label = { Text(gridLayoutMosaic, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                                 )
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.weight(1f),
                                     selected = settings.photoGridLayout == io.github.agaruppa.minisphoto.data.PhotoGridLayout.GRID,
                                     onClick = { preferences.setPhotoGridLayout(io.github.agaruppa.minisphoto.data.PhotoGridLayout.GRID) },
@@ -1059,13 +1059,13 @@ fun SettingsScreen(
                     // 2x2 grid for symmetrical, perfect alignment
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.cornerStyle == CornerStyle.SHARP,
                                 onClick = { preferences.setCornerStyle(CornerStyle.SHARP) },
                                 label = { Text(cornerSharp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                             )
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.cornerStyle == CornerStyle.CLASSIC,
                                 onClick = { preferences.setCornerStyle(CornerStyle.CLASSIC) },
@@ -1073,13 +1073,13 @@ fun SettingsScreen(
                             )
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.cornerStyle == CornerStyle.ROUNDED,
                                 onClick = { preferences.setCornerStyle(CornerStyle.ROUNDED) },
                                 label = { Text(cornerRounded, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                             )
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.cornerStyle == CornerStyle.SQUIRCLE,
                                 onClick = { preferences.setCornerStyle(CornerStyle.SQUIRCLE) },
@@ -1099,7 +1099,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         GridSpacing.values().forEach { spacing ->
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.gridSpacing == spacing,
                                 onClick = { preferences.setGridSpacing(spacing) },
@@ -1229,7 +1229,7 @@ fun SettingsScreen(
                         ) {
                             listOf(2, 3, 4, 5, 6).forEach { targetCols ->
                                 val isCurrentCol = photoColumns == targetCols
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.weight(1f),
                                     selected = isCurrentCol,
                                     onClick = {
@@ -1355,7 +1355,7 @@ fun SettingsScreen(
                         ) {
                             listOf(1, 2, 3, 4).forEach { targetCols ->
                                 val isCurrentCol = albumColumns == targetCols
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.weight(1f),
                                     selected = isCurrentCol,
                                     onClick = {
@@ -1443,7 +1443,7 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 io.github.agaruppa.minisphoto.data.TimelineDateSource.entries.forEach { source ->
-                                    FilterChip(
+                                    MinisFilterChip(
                                         selected = settings.timelineDateSource == source,
                                         onClick = { preferences.setTimelineDateSource(source) },
                                         label = {
@@ -1772,14 +1772,14 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 listOf(2.0f, 2.5f, 3.0f, 4.0f).forEach { zoom ->
-                                    FilterChip(
+                                    MinisFilterChip(
                                         modifier = Modifier.weight(1f),
                                         selected = settings.doubleTapZoomLevel == zoom,
                                         onClick = { preferences.setDoubleTapZoomLevel(zoom) },
                                         label = { Text("${zoom}×", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                                     )
                                 }
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.weight(1f),
                                     selected = settings.doubleTapZoomLevel == -1.0f,
                                     onClick = { preferences.setDoubleTapZoomLevel(-1.0f) },
@@ -1900,7 +1900,7 @@ fun SettingsScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.showMediaTab,
                                 onClick = {
@@ -1918,7 +1918,7 @@ fun SettingsScreen(
                                 },
                                 label = { Text(tabMediaStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                             )
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.showAlbumsTab,
                                 onClick = {
@@ -1938,7 +1938,7 @@ fun SettingsScreen(
                             )
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.showFavoritesTab,
                                 onClick = {
@@ -1956,7 +1956,7 @@ fun SettingsScreen(
                                 },
                                 label = { Text(tabFavoritesStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                             )
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.showLibraryTab,
                                 onClick = {
@@ -1977,7 +1977,7 @@ fun SettingsScreen(
                             )
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.fillMaxWidth(),
                                 selected = settings.showVaultTab,
                                 onClick = {
@@ -2008,13 +2008,13 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.weight(1f),
                                     selected = settings.navBarStyle == NavBarStyle.DOCKED,
                                     onClick = { preferences.setNavBarStyle(NavBarStyle.DOCKED) },
                                     label = { Text(navBarDockedStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                                 )
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.weight(1f),
                                     selected = settings.navBarStyle == NavBarStyle.FLOATING,
                                     onClick = { preferences.setNavBarStyle(NavBarStyle.FLOATING) },
@@ -2032,19 +2032,19 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.weight(1f),
                                     selected = settings.navLabelMode == NavLabelMode.ALWAYS,
                                     onClick = { preferences.setNavLabelMode(NavLabelMode.ALWAYS) },
                                     label = { Text(navLabelAlwaysStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                 )
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.weight(1f),
                                     selected = settings.navLabelMode == NavLabelMode.SELECTED_ONLY,
                                     onClick = { preferences.setNavLabelMode(NavLabelMode.SELECTED_ONLY) },
                                     label = { Text(navLabelSelectedStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                 )
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.weight(1f),
                                     selected = settings.navLabelMode == NavLabelMode.HIDDEN,
                                     onClick = { preferences.setNavLabelMode(NavLabelMode.HIDDEN) },
@@ -2172,14 +2172,14 @@ fun SettingsScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.startupTab == StartupTab.MEDIA,
                                 enabled = settings.showMediaTab,
                                 onClick = { preferences.setStartupTab(StartupTab.MEDIA) },
                                 label = { Text(tabMediaStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                             )
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.startupTab == StartupTab.ALBUMS,
                                 enabled = settings.showAlbumsTab,
@@ -2188,14 +2188,14 @@ fun SettingsScreen(
                             )
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.startupTab == StartupTab.FAVORITES,
                                 enabled = settings.showFavoritesTab,
                                 onClick = { preferences.setStartupTab(StartupTab.FAVORITES) },
                                 label = { Text(tabFavoritesStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                             )
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.startupTab == StartupTab.LIBRARY,
                                 enabled = settings.showLibraryTab,
@@ -2205,7 +2205,7 @@ fun SettingsScreen(
                         }
                         if (settings.showVaultTab) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.fillMaxWidth(),
                                     selected = settings.startupTab == StartupTab.VAULT,
                                     enabled = settings.showVaultTab,
@@ -2264,13 +2264,13 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.weight(1f),
                                     selected = settings.preferredEditor == PreferredEditor.ALWAYS_ASK,
                                     onClick = { preferences.resetPreferredEditor() },
                                     label = { Text(editorAsk, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                                 )
-                                FilterChip(
+                                MinisFilterChip(
                                     modifier = Modifier.weight(1f),
                                     selected = settings.preferredEditor == PreferredEditor.BUILT_IN,
                                     onClick = { preferences.setPreferredEditor(PreferredEditor.BUILT_IN) },
@@ -2890,12 +2890,11 @@ fun ExcludedFoldersDialog(
                 ) {
                     // Явные цвета: штатный selected-контейнер M3 (secondaryContainer) в палитре
                     // Minis совпадает с фоном диалога, и выбранный чип был не виден.
-                    FilterChip(
+                    MinisFilterChip(
                         modifier = Modifier.weight(1f),
                         selected = !isWhitelist,
                         onClick = { onSetFolderFilterMode(io.github.agaruppa.minisphoto.data.FolderFilterMode.BLACKLIST) },
                         colors = io.github.agaruppa.minisphoto.ui.theme.minisFilterChipColors(),
-                        border = io.github.agaruppa.minisphoto.ui.theme.minisFilterChipBorder(!isWhitelist),
                         label = {
                             Text(
                                 stringResource(R.string.folder_filter_mode_blacklist),
@@ -2906,12 +2905,11 @@ fun ExcludedFoldersDialog(
                             )
                         }
                     )
-                    FilterChip(
+                    MinisFilterChip(
                         modifier = Modifier.weight(1f),
                         selected = isWhitelist,
                         onClick = { onSetFolderFilterMode(io.github.agaruppa.minisphoto.data.FolderFilterMode.WHITELIST) },
                         colors = io.github.agaruppa.minisphoto.ui.theme.minisFilterChipColors(),
-                        border = io.github.agaruppa.minisphoto.ui.theme.minisFilterChipBorder(isWhitelist),
                         label = {
                             Text(
                                 stringResource(R.string.folder_filter_mode_whitelist),
@@ -3748,7 +3746,7 @@ private fun SettingsPrivacySecurityCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
+                        MinisFilterChip(
                             modifier = Modifier.weight(1f),
                             selected = settings.deleteMode == DeleteMode.TRASH,
                             onClick = { preferences.setDeleteMode(DeleteMode.TRASH) },
@@ -3762,7 +3760,7 @@ private fun SettingsPrivacySecurityCard(
                                 )
                             }
                         )
-                        FilterChip(
+                        MinisFilterChip(
                             modifier = Modifier.weight(1f),
                             selected = settings.deleteMode == DeleteMode.PERMANENT,
                             onClick = { preferences.setDeleteMode(DeleteMode.PERMANENT) },
@@ -3776,7 +3774,7 @@ private fun SettingsPrivacySecurityCard(
                                 )
                             }
                         )
-                        FilterChip(
+                        MinisFilterChip(
                             modifier = Modifier.weight(1f),
                             selected = settings.deleteMode == DeleteMode.ALWAYS_ASK,
                             onClick = { preferences.setDeleteMode(DeleteMode.ALWAYS_ASK) },

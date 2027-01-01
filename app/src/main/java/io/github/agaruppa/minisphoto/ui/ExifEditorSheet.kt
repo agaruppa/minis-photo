@@ -43,7 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import io.github.agaruppa.minisphoto.ui.theme.MinisFilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -297,7 +297,7 @@ fun ExifEditorSheet(
             ) {
                 tabs.forEachIndexed { index, (title, icon) ->
                     val isSelected = selectedTab == index
-                    FilterChip(
+                    MinisFilterChip(
                         selected = isSelected,
                         onClick = { selectedTab = index },
                         label = {
@@ -322,14 +322,6 @@ fun ExifEditorSheet(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             selectedLeadingIconColor = MaterialTheme.colorScheme.primary,
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = isSelected,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                            borderWidth = 1.dp,
-                            selectedBorderWidth = 1.dp,
                         ),
                     )
                 }
@@ -404,7 +396,7 @@ fun ExifEditorSheet(
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf(0, 90, 180, 270).forEach { deg ->
-                                        FilterChip(
+                                        MinisFilterChip(
                                             selected = orientation == deg,
                                             onClick = { orientation = deg },
                                             label = { Text("$deg°") },
@@ -592,12 +584,12 @@ fun ExifEditorSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(
+                                    MinisFilterChip(
                                         selected = whiteBalance == 0,
                                         onClick = { whiteBalance = if (whiteBalance == 0) null else 0 },
                                         label = { Text(stringResource(R.string.details_white_balance_auto)) },
                                     )
-                                    FilterChip(
+                                    MinisFilterChip(
                                         selected = whiteBalance == 1,
                                         onClick = { whiteBalance = if (whiteBalance == 1) null else 1 },
                                         label = { Text(stringResource(R.string.details_white_balance_manual)) },

@@ -94,7 +94,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import io.github.agaruppa.minisphoto.ui.theme.MinisFilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1565,7 +1565,7 @@ private fun TransformDeck(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     presets.forEach { (name, ratio) ->
-                        FilterChip(
+                        MinisFilterChip(
                             selected = cropPreset == name,
                             onClick = { onSelectCropAspect(name, ratio) },
                             label = { Text(name, style = MaterialTheme.typography.labelMedium) }
@@ -2581,17 +2581,17 @@ private fun ResizeDialog(
                         .fadingHorizontalEdges(tabsScroll, edgeWidth = 16.dp)
                         .horizontalScroll(tabsScroll)
                 ) {
-                    FilterChip(
+                    MinisFilterChip(
                         selected = selectedMode == 0,
                         onClick = { selectedMode = 0 },
                         label = { Text(stringResource(R.string.editor_resize_tab_dimensions), maxLines = 1) }
                     )
-                    FilterChip(
+                    MinisFilterChip(
                         selected = selectedMode == 1,
                         onClick = { selectedMode = 1 },
                         label = { Text(stringResource(R.string.editor_resize_tab_percentage), maxLines = 1) }
                     )
-                    FilterChip(
+                    MinisFilterChip(
                         selected = selectedMode == 2,
                         onClick = { selectedMode = 2 },
                         label = { Text(stringResource(R.string.editor_resize_tab_filesize), maxLines = 1) }
@@ -2652,7 +2652,7 @@ private fun ResizeDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             listOf(25f, 50f, 75f).forEach { pct ->
-                                FilterChip(
+                                MinisFilterChip(
                                     selected = percentage.toInt() == pct.toInt(),
                                     onClick = {
                                         percentage = pct
@@ -2702,12 +2702,12 @@ private fun ResizeDialog(
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                FilterChip(
+                                MinisFilterChip(
                                     selected = !isMb,
                                     onClick = { isMb = false },
                                     label = { Text(stringResource(R.string.editor_resize_kb), maxLines = 1) }
                                 )
-                                FilterChip(
+                                MinisFilterChip(
                                     selected = isMb,
                                     onClick = { isMb = true },
                                     label = { Text(stringResource(R.string.editor_resize_mb), maxLines = 1) }

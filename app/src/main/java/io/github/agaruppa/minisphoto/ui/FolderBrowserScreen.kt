@@ -71,7 +71,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import io.github.agaruppa.minisphoto.ui.theme.MinisFilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -521,7 +521,7 @@ fun FolderBrowserScreen(
                     items(storageRoots) { root ->
                         val isSelected = currentDirectory.absolutePath.startsWith(root.absolutePath)
                         val isSd = root.absolutePath != "/storage/emulated/0" && !root.absolutePath.startsWith("/data")
-                        FilterChip(
+                        MinisFilterChip(
                             selected = isSelected,
                             onClick = { currentDirectory = root },
                             leadingIcon = {

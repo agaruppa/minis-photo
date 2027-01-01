@@ -76,7 +76,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import io.github.agaruppa.minisphoto.ui.theme.MinisFilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -740,7 +740,7 @@ internal fun AlbumsViewOptionsDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf(0, 1, 2, 3, 4).forEach { depth ->
-                            FilterChip(
+                            MinisFilterChip(
                                 selected = hierarchyDepth == depth,
                                 onClick = { onHierarchyDepthChange(depth) },
                                 label = {
@@ -2515,22 +2515,22 @@ private fun AlbumCategoryFilterRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FilterChip(
+        MinisFilterChip(
             selected = selectedCategory == AlbumCategory.ALL,
             onClick = { onSelect(AlbumCategory.ALL) },
             label = { Text(stringResource(R.string.filter_all_albums)) }
         )
-        FilterChip(
+        MinisFilterChip(
             selected = selectedCategory == AlbumCategory.CAMERA_SYSTEM,
             onClick = { onSelect(AlbumCategory.CAMERA_SYSTEM) },
             label = { Text(stringResource(R.string.filter_camera_system)) }
         )
-        FilterChip(
+        MinisFilterChip(
             selected = selectedCategory == AlbumCategory.APPS,
             onClick = { onSelect(AlbumCategory.APPS) },
             label = { Text(stringResource(R.string.filter_apps)) }
         )
-        FilterChip(
+        MinisFilterChip(
             selected = selectedCategory == AlbumCategory.VIDEOS,
             onClick = { onSelect(AlbumCategory.VIDEOS) },
             label = { Text(stringResource(R.string.filter_videos)) }

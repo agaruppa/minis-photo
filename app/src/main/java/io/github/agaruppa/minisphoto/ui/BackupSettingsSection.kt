@@ -27,7 +27,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import io.github.agaruppa.minisphoto.ui.theme.MinisFilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -953,7 +953,7 @@ internal fun BackupAndRestoreCard(
                             AutoBackupFrequency.DAILY to R.string.settings_auto_backup_freq_daily,
                             AutoBackupFrequency.WEEKLY to R.string.settings_auto_backup_freq_weekly,
                         ).forEach { (freq, labelRes) ->
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.autoBackupFrequency == freq,
                                 onClick = {
@@ -995,7 +995,7 @@ internal fun BackupAndRestoreCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         listOf(1, 3, 5, 10).forEach { count ->
-                            FilterChip(
+                            MinisFilterChip(
                                 modifier = Modifier.weight(1f),
                                 selected = settings.autoBackupRetention == count,
                                 onClick = { preferences.setAutoBackupRetention(count) },
