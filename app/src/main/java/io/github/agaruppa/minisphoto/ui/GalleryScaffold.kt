@@ -938,8 +938,7 @@ internal fun GalleryScaffold(
     // the folder browser and the trash/vault keep working on the full list [images].
     val photoGridImages = remember(images, folderFilterMode, excludedFolders, includedFolders) {
         when {
-            // WHITELIST with an empty list means "show everything" (see shouldIncludeMediaPath)
-            folderFilterMode == io.github.agaruppa.minisphoto.data.FolderFilterMode.WHITELIST && includedFolders.isEmpty() -> images
+            // An empty WHITELIST is not "show everything": the feed stays empty (see shouldIncludeMediaPath).
             folderFilterMode == io.github.agaruppa.minisphoto.data.FolderFilterMode.BLACKLIST && excludedFolders.isEmpty() -> images
             else -> images.filter {
                 shouldIncludeMediaPath(it.path, folderFilterMode, excludedFolders, includedFolders)
@@ -2105,7 +2104,15 @@ internal fun GalleryScaffold(
                     onRegisterScrollToMedia = { scrollToResolvers["media"] = it },
                   ) { if (selectedIds.isNotEmpty()) toggleSelection(it.id) else if (onPick != null) onPick(it) else { activeViewerSourceKey = "media"; viewerImages = displayedItems; selectedId = it.id; viewerSessionId += 1 } }
                   else if (fileSearchQuery.isNotBlank()) EmptyState(stringResource(R.string.empty_search_files, fileSearchQuery), gridPadding)
-                  else if (photoGridImages.isEmpty() && images.isNotEmpty()) EmptyState(stringResource(R.string.empty_folder_filter), gridPadding)
+                  else if (photoGridImages.isEmpty() && images.isNotEmpty()) EmptyState(
+                      stringResource(
+                          if (folderFilterMode == io.github.agaruppa.minisphoto.data.FolderFilterMode.WHITELIST &&
+                              includedFolders.isEmpty()
+                          ) R.string.empty_folder_filter_no_folders
+                          else R.string.empty_folder_filter
+                      ),
+                      gridPadding
+                  )
                   else EmptyState(
                       stringResource(
                           when (mediaFilter) {

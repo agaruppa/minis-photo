@@ -154,28 +154,40 @@ internal fun getShareUri(context: android.content.Context, item: MediaImage): Ur
     }
 }
 
+/**
+ * Volume root of a MediaStore-style path: `/storage/emulated/0` for internal storage,
+ * `/storage/XXXX-XXXX` for an SD card / USB volume. `null` when the path is not under `/storage`.
+ */
+private fun storageRootOf(path: String): String? {
+    if (!path.startsWith("/storage/")) return null
+    val parts = path.split('/')
+    if (parts.size < 4) return null
+    val volume = parts[2]
+    // /storage/emulated/<user> has an extra segment compared to /storage/<VOLUME_ID>.
+    val rootSegments = if (volume == "emulated" || volume == "self") 4 else 3
+    if (parts.size < rootSegments) return null
+    return parts.subList(0, rootSegments).joinToString("/")
+}
+
 internal fun isPathExcluded(mediaPath: String, excludedFolders: Set<String>): Boolean {
     if (excludedFolders.isEmpty() || mediaPath.isBlank()) return false
-    val normalizedMedia = mediaPath.trimEnd('/')
+    val normalizedMedia = mediaPath.trim().trimEnd('/')
+    // Path relative to its storage volume root, so the same folder on the SD card matches too.
+    val root = storageRootOf(normalizedMedia)
+    val mediaRelative = if (root != null) normalizedMedia.removePrefix(root).trimStart('/') else normalizedMedia.trimStart('/')
     for (raw in excludedFolders) {
         val clean = raw.trim().trimEnd('/')
         if (clean.isBlank()) continue
         if (normalizedMedia.equals(clean, ignoreCase = true) || normalizedMedia.startsWith("$clean/", ignoreCase = true)) {
             return true
         }
-        if (clean.startsWith("/")) {
-            val rel = clean.removePrefix("/")
-            val primary = "/storage/emulated/0/$rel"
-            if (normalizedMedia.equals(primary, ignoreCase = true) || normalizedMedia.startsWith("$primary/", ignoreCase = true)) {
-                return true
-            }
-            if (normalizedMedia.contains("$clean/", ignoreCase = true)) {
-                return true
-            }
-        } else {
-            if (normalizedMedia.contains("/$clean/", ignoreCase = true)) {
-                return true
-            }
+        // "/Pictures/Screenshots" is relative to a storage root; "Pictures/Screenshots" too.
+        // Compare whole path segments only: a folder that merely ends with the same tail
+        // (/storage/emulated/0/MyPictures/Screenshots) must not be filtered out.
+        val rel = clean.removePrefix("/")
+        if (rel.isBlank()) continue
+        if (mediaRelative.equals(rel, ignoreCase = true) || mediaRelative.startsWith("$rel/", ignoreCase = true)) {
+            return true
         }
     }
     return false
@@ -189,10 +201,9 @@ internal fun shouldIncludeMediaPath(
 ): Boolean {
     return when (mode) {
         io.github.agaruppa.minisphoto.data.FolderFilterMode.BLACKLIST -> !isPathExcluded(mediaPath, excludedFolders)
-        io.github.agaruppa.minisphoto.data.FolderFilterMode.WHITELIST -> {
-            if (includedFolders.isEmpty()) true
-            else isPathExcluded(mediaPath, includedFolders)
-        }
+        // An empty whitelist shows an empty feed instead of the whole library: the user
+        // explicitly switched to "only these folders" and has not added one yet.
+        io.github.agaruppa.minisphoto.data.FolderFilterMode.WHITELIST -> isPathExcluded(mediaPath, includedFolders)
     }
 }
 
