@@ -58,20 +58,6 @@ object MinisPaletteProvider {
     @Volatile
     private var observer: ContentObserver? = null
 
-    /**
-     * Палитра «сейчас»: свежий кэш (моложе 12 ч) → вопрос провайдеру → прежний кэш → null.
-     * Если провайдера нет, вопрос дешёвый (SecurityException/пустой курсор), но чтобы
-     * не спрашивать на каждый кадр — приложение пользуется [install] и [palette].
-     */
-    fun current(context: Context): MinisPalette? {
-        val app = context.applicationContext
-        val prefs = prefs(app)
-        val cached = MinisPalette.decode(prefs.getString(KEY_JSON, null))
-        val at = prefs.getLong(KEY_AT, 0L)
-        if (cached != null && isFresh(at)) return cached
-        return refresh(app) ?: cached
-    }
-
     /** Принудительно спросить провайдера и обновить кэш. `null` — палитры нет. */
     fun refresh(context: Context): MinisPalette? {
         val app = context.applicationContext
@@ -87,7 +73,8 @@ object MinisPaletteProvider {
                 _palette.value = result.palette
                 return result.palette
             }
-            // Провайдер ответил «палитры нет» (preset = system/пусто, либо нет обязательных колонок).
+            // Провайдер ответил «палитры нет по дизайну» (preset = system) — кэш можно стереть.
+            // Пустой/нечитаемый ответ приходит как answered = false и кэш не трогает (см. query).
             prefs.edit().remove(KEY_JSON).putLong(KEY_AT, now).apply()
             _palette.value = null
             return null
@@ -161,7 +148,8 @@ object MinisPaletteProvider {
 
         return try {
             cursor.use { c ->
-                if (!c.moveToFirst()) return QueryResult(null, true)
+                // Пустой курсор — не «палитры нет по дизайну», а нечитаемый ответ: кэш не трогаем.
+                if (!c.moveToFirst()) return QueryResult(null, false)
 
                 fun column(name: String): Int = c.getColumnIndex(name)
 
@@ -188,14 +176,17 @@ object MinisPaletteProvider {
 
                 fun hasColumn(name: String): Boolean = column(name) >= 0
 
-                // preset/theme_id = system или пусто → считаем, что палитры нет (§7.1).
+                // preset/theme_id = system → палитры нет по дизайну (§7.1), кэш можно стереть.
+                // Пустой preset — нечитаемый ответ: отвечаем answered = false, прежний кэш остаётся.
                 if (hasColumn("preset") || hasColumn("theme_id")) {
                     val preset = str("preset", "theme_id")?.trim()?.lowercase()
-                    if (preset.isNullOrEmpty() || preset == "system") return QueryResult(null, true)
+                    if (preset == "system") return QueryResult(null, true)
+                    if (preset.isNullOrEmpty()) return QueryResult(null, false)
                 }
 
+                // Нет обязательной колонки цвета — строка не разобрана, кэш не трогаем.
                 val background = color("bg", "background", "background_color")
-                    ?: return QueryResult(null, true)
+                    ?: return QueryResult(null, false)
 
                 val darkRaw = str("dark")
                 val dark: Boolean = when {
