@@ -996,6 +996,17 @@ internal fun GalleryScaffold(
         destination == 2 -> displayedFavoritePhotos
         else -> displayedItems
     }
+    // The folder filter (and a tab/album/trash switch) can hide items that are still selected:
+    // drop those ids so the "N selected" counter, "Select all" and the selection actions work on
+    // exactly what is on screen. Range selection is unaffected - it only adds visible ids.
+    LaunchedEffect(activeMedia) {
+        if (selectedIds.isNotEmpty()) {
+            val visibleIds = activeMedia.mapTo(HashSet(activeMedia.size)) { it.id }
+            if (!visibleIds.containsAll(selectedIds)) {
+                selectedIds = selectedIds.intersect(visibleIds)
+            }
+        }
+    }
     val isLockedActive = isVaultActive
     DisposableEffect(isLockedActive) {
         val window = (context as? android.app.Activity)?.window
