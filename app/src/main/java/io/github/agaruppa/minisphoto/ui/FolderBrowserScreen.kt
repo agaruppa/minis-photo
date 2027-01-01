@@ -48,7 +48,10 @@ import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GridView
@@ -97,10 +100,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import io.github.agaruppa.minisphoto.R
+import io.github.agaruppa.minisphoto.data.AlbumAction
 import io.github.agaruppa.minisphoto.data.CornerStyle
 import io.github.agaruppa.minisphoto.data.GridSpacing
 import io.github.agaruppa.minisphoto.data.MediaImage
+import io.github.agaruppa.minisphoto.data.MediaRepository
 import io.github.agaruppa.minisphoto.data.SecureSharingMode
+import io.github.agaruppa.minisphoto.data.uniqueDestinationFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -148,6 +154,19 @@ fun FolderBrowserScreen(
     var selectionMenuExpanded by remember { mutableStateOf(false) }
     var showPropertiesSheet by remember { mutableStateOf(false) }
     var confirmDeleteDialog by remember { mutableStateOf(false) }
+    var pendingFolderOp by remember { mutableStateOf<FolderOp?>(null) }
+    var renameTarget by remember { mutableStateOf<File?>(null) }
+    var pickerAlbums by remember { mutableStateOf<List<MediaAlbum>>(emptyList()) }
+    val mediaRepository = remember { MediaRepository(context.applicationContext) }
+
+    LaunchedEffect(pendingFolderOp) {
+        if (pendingFolderOp != null && pickerAlbums.isEmpty()) {
+            pickerAlbums = withContext(Dispatchers.IO) {
+                runCatching { buildMediaAlbums(mediaRepository.loadImages(), emptyMap()) }
+                    .getOrDefault(emptyList())
+            }
+        }
+    }
 
     val isSelectionMode = selectedPaths.isNotEmpty()
 
@@ -188,6 +207,33 @@ fun FolderBrowserScreen(
 
     fun togglePathSelection(path: String) {
         selectedPaths = if (path in selectedPaths) selectedPaths - path else selectedPaths + path
+    }
+
+    fun runFolderOp(op: FolderOp, targetDir: File) {
+        val paths = selectedPaths.toList()
+        pendingFolderOp = null
+        if (paths.isEmpty()) return
+        scope.launch {
+            val (newPaths, failedCount) = withContext(Dispatchers.IO) {
+                moveOrCopyPaths(paths, targetDir, op == FolderOp.MOVE)
+            }
+            if (newPaths.isNotEmpty()) {
+                MediaScannerConnection.scanFile(context, (paths + newPaths).toTypedArray(), null, null)
+                Toast.makeText(
+                    context,
+                    context.getString(
+                        if (op == FolderOp.MOVE) R.string.toast_folder_moved_count else R.string.toast_folder_copied_count,
+                        newPaths.size
+                    ),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            if (failedCount > 0) {
+                Toast.makeText(context, R.string.toast_folder_op_failed, Toast.LENGTH_LONG).show()
+            }
+            selectedPaths = emptySet()
+            reloadNonce++
+        }
     }
 
     Scaffold(
@@ -309,6 +355,32 @@ fun FolderBrowserScreen(
                                         showPropertiesSheet = true
                                     }
                                 )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_move_to_album)) },
+                                    leadingIcon = { Icon(Icons.Outlined.DriveFileMove, null) },
+                                    onClick = {
+                                        selectionMenuExpanded = false
+                                        pendingFolderOp = FolderOp.MOVE
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_copy_to_album)) },
+                                    leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                                    onClick = {
+                                        selectionMenuExpanded = false
+                                        pendingFolderOp = FolderOp.COPY
+                                    }
+                                )
+                                if (selectedPaths.size == 1) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_rename)) },
+                                        leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, null) },
+                                        onClick = {
+                                            selectionMenuExpanded = false
+                                            renameTarget = selectedPaths.firstOrNull()?.let { File(it) }
+                                        }
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(if (allSelected) R.string.action_clear_selection else R.string.action_select_all)) },
                                     leadingIcon = { Icon(Icons.Outlined.SelectAll, null) },
@@ -846,6 +918,138 @@ fun FolderBrowserScreen(
             }
         )
     }
+
+    val pendingOp = pendingFolderOp
+    if (pendingOp != null) {
+        AlbumPickerSheet(
+            action = if (pendingOp == FolderOp.MOVE) AlbumAction.MOVE else AlbumAction.COPY,
+            selectedCount = selectedPaths.size,
+            albums = pickerAlbums,
+            currentAlbumId = pickerAlbums.firstOrNull { it.folderPath == currentDirectory.absolutePath }?.id,
+            onDismiss = { pendingFolderOp = null },
+            onSelectAlbum = { album -> runFolderOp(pendingOp, folderDirectoryOf(album)) },
+            onCreateAlbum = { name -> runFolderOp(pendingOp, createPicturesFolder(name)) },
+        )
+    }
+
+    renameTarget?.let { file ->
+        val pairedRawSibling = remember(file.absolutePath) { hasPairedRawSibling(file) }
+        RenameFileDialog(
+            currentName = file.name,
+            onDismiss = { renameTarget = null },
+            onConfirm = { newName ->
+                renameTarget = null
+                scope.launch {
+                    val renamed = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val parent = file.parentFile ?: return@runCatching false
+                            val destination = File(parent, newName)
+                            !destination.exists() && file.renameTo(destination)
+                        }.getOrDefault(false)
+                    }
+                    if (renamed) {
+                        val newFile = file.parentFile?.let { File(it, newName) }
+                        val scanPaths = listOfNotNull(file.absolutePath, newFile?.absolutePath)
+                        MediaScannerConnection.scanFile(context, scanPaths.toTypedArray(), null, null)
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.toast_rename_success, newName),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        selectedPaths = emptySet()
+                        reloadNonce++
+                    } else {
+                        Toast.makeText(context, R.string.toast_rename_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            hint = if (pairedRawSibling) stringResource(R.string.rename_file_paired_hint) else null
+        )
+    }
+}
+
+private enum class FolderOp { MOVE, COPY }
+
+/** Target directory of an album picked from [AlbumPickerSheet]. */
+private fun folderDirectoryOf(album: MediaAlbum): File {
+    album.folderPath.takeIf { it.isNotBlank() }?.let { return File(it) }
+    album.images.firstOrNull()?.let { media ->
+        File(media.path).parentFile?.takeIf { it.exists() }?.let { return it }
+    }
+    return File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), album.name)
+}
+
+/** New album directory, same location and name sanitising as AlbumRepository.createNewAlbumDirectory. */
+private fun createPicturesFolder(albumName: String): File {
+    val cleanName = albumName.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
+    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), cleanName)
+    if (!dir.exists()) dir.mkdirs()
+    return dir
+}
+
+private fun hasPairedRawSibling(file: File): Boolean {
+    val ext = file.extension.lowercase(Locale.ROOT)
+    if (ext !in IMAGE_EXTENSIONS || ext in io.github.agaruppa.minisphoto.data.RAW_IMAGE_EXTENSIONS) return false
+    val base = file.nameWithoutExtension
+    val siblings = runCatching { file.parentFile?.listFiles() }.getOrNull() ?: return false
+    return siblings.any { sibling ->
+        sibling.isFile &&
+            sibling.nameWithoutExtension.equals(base, ignoreCase = true) &&
+            sibling.extension.lowercase(Locale.ROOT) in io.github.agaruppa.minisphoto.data.RAW_IMAGE_EXTENSIONS
+    }
+}
+
+/**
+ * Moves or copies files/directories into [targetDir], never overwriting an existing entry:
+ * a name clash gets the " (1)" suffix from [uniqueDestinationFile]. Returns the new paths
+ * together with the number of failed items.
+ */
+private fun moveOrCopyPaths(paths: List<String>, targetDir: File, move: Boolean): Pair<List<String>, Int> {
+    val newPaths = mutableListOf<String>()
+    var failedCount = 0
+    runCatching { if (!targetDir.exists()) targetDir.mkdirs() }
+    val targetPath = targetDir.absolutePath
+    for (path in paths) {
+        val src = File(path)
+        if (!src.exists() ||
+            src.absolutePath == targetPath ||
+            targetPath.startsWith(src.absolutePath + File.separator)
+        ) {
+            failedCount++
+            continue
+        }
+        val dst = runCatching { uniqueDestinationFile(targetDir, src.name) }.getOrNull()
+        if (dst == null) {
+            failedCount++
+            continue
+        }
+        val moved = if (move) runCatching { src.renameTo(dst) }.getOrDefault(false) else false
+        if (moved) {
+            newPaths.add(dst.absolutePath)
+            continue
+        }
+        val copied = runCatching {
+            if (src.isDirectory) {
+                src.copyRecursively(dst, overwrite = false)
+            } else {
+                src.inputStream().use { input -> dst.outputStream().use { output -> input.copyTo(output) } }
+                dst.setLastModified(src.lastModified())
+            }
+            dst.exists()
+        }.getOrDefault(false)
+        if (!copied) {
+            failedCount++
+            continue
+        }
+        newPaths.add(dst.absolutePath)
+        if (move) {
+            val removed = runCatching {
+                if (src.isDirectory) src.deleteRecursively() else src.delete()
+            }.getOrDefault(false)
+            if (!removed && src.exists()) failedCount++
+        }
+    }
+    return newPaths to failedCount
 }
 
 private data class Breadcrumb(val name: String, val file: File)

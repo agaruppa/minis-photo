@@ -1186,6 +1186,9 @@
     <string name="folder_delete_confirm_desc">Permanently delete %1$d selected item(s) from storage? This cannot be undone.</string>
     <string name="toast_folder_deleted_count">Deleted %1$d item(s)</string>
     <string name="toast_folder_delete_failed">Could not delete some selected items</string>
+    <string name="toast_folder_moved_count">Moved %1$d items</string>
+    <string name="toast_folder_copied_count">Copied %1$d items</string>
+    <string name="toast_folder_op_failed">Could not complete the operation</string>
 
     <!-- Locked Folder Editing (#280) -->
     <string name="toast_edited_saved_vault">Saved copy in Locked Folder</string>
