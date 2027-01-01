@@ -1,8 +1,6 @@
-• Initial release of Iris Gallery (v0.1.0)
-• 100% offline, privacy-first gallery with zero network permissions
-• Material You 3 dynamic color theming
-• High-resolution photo viewer & built-in editor
-• EXIF metadata inspector with map location launcher
-• Integrated Media3 video player
-• Duplicate finder, locked vault, and trash bin
-• Dynamic home screen photo widget
+• Minis Photo 1.0.0 — первый выпуск форка
+• 100% офлайн: в манифесте нет разрешения на интернет
+• Встроенный редактор: кадрирование, поворот, коррекции, кисти
+• Просмотрщик высокого разрешения, EXIF/GPS-инспектор
+• Видеоплеер Media3, альбомы, корзина, поиск дубликатов
+• Material You, AMOLED-тема, 14 локалей
