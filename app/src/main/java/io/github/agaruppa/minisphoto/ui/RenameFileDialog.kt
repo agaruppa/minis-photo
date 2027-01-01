@@ -28,9 +28,10 @@ internal fun RenameFileDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
     hint: String? = null,
+    isDirectory: Boolean = false,
 ) {
-    val nameWithoutExt = currentName.substringBeforeLast('.')
-    val ext = currentName.substringAfterLast('.', "")
+    val nameWithoutExt = if (isDirectory) currentName else currentName.substringBeforeLast('.')
+    val ext = if (isDirectory) "" else currentName.substringAfterLast('.', "")
     var newName by remember { mutableStateOf(nameWithoutExt) }
     val trimmedName = newName.trim()
     val invalid = newName.contains('/') ||
@@ -60,7 +61,7 @@ internal fun RenameFileDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val finalName = if (ext.isNotEmpty()) "$newName.$ext" else newName
+                    val finalName = if (ext.isNotEmpty()) "$trimmedName.$ext" else trimmedName
                     onConfirm(finalName)
                     onDismiss()
                 },

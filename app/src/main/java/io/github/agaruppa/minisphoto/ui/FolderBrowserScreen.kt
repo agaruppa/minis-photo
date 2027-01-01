@@ -180,6 +180,7 @@ fun FolderBrowserScreen(
         } else if (!isAtRoot && currentDirectory.parentFile != null) {
             currentDirectory = currentDirectory.parentFile!!
         } else {
+            FolderOpsRefreshSignal.request()
             onBack()
         }
     }
@@ -277,6 +278,7 @@ fun FolderBrowserScreen(
                             if (!isAtRoot && currentDirectory.parentFile != null) {
                                 currentDirectory = currentDirectory.parentFile!!
                             } else {
+                                FolderOpsRefreshSignal.request()
                                 onBack()
                             }
                         }) {
@@ -936,6 +938,7 @@ fun FolderBrowserScreen(
         val pairedRawSibling = remember(file.absolutePath) { hasPairedRawSibling(file) }
         RenameFileDialog(
             currentName = file.name,
+            isDirectory = file.isDirectory,
             onDismiss = { renameTarget = null },
             onConfirm = { newName ->
                 renameTarget = null
@@ -1009,11 +1012,14 @@ private fun moveOrCopyPaths(paths: List<String>, targetDir: File, move: Boolean)
     var failedCount = 0
     runCatching { if (!targetDir.exists()) targetDir.mkdirs() }
     val targetPath = targetDir.absolutePath
+    val targetCanonical = runCatching { targetDir.canonicalPath }.getOrNull()
     for (path in paths) {
         val src = File(path)
+        val srcParentCanonical = runCatching { src.parentFile?.canonicalPath }.getOrNull()
         if (!src.exists() ||
             src.absolutePath == targetPath ||
-            targetPath.startsWith(src.absolutePath + File.separator)
+            targetPath.startsWith(src.absolutePath + File.separator) ||
+            (srcParentCanonical != null && srcParentCanonical == targetCanonical)
         ) {
             failedCount++
             continue
@@ -1036,7 +1042,7 @@ private fun moveOrCopyPaths(paths: List<String>, targetDir: File, move: Boolean)
                 dst.setLastModified(src.lastModified())
             }
             dst.exists()
-        }.getOrDefault(false)
+        }.onFailure { runCatching { dst.deleteRecursively() } }.getOrDefault(false)
         if (!copied) {
             failedCount++
             continue
@@ -1181,3 +1187,25 @@ private fun formatDuration(durationMs: Long): String {
     }
 }
 
+/**
+ * Refresh requests raised when the folder browser closes: moves, copies, renames and deletes
+ * performed there change MediaStore behind the gallery's back, so Photos and Albums have to be
+ * re-read. [GalleryViewModel] registers its `checkForChanges()` here.
+ * Kept as a separate object (not a call wired through GalleryScaffold's `onBack` lambda): the
+ * GalleryScaffold composable sits at the JVM 64 KB method limit and any edit to it overflows it.
+ */
+internal object FolderOpsRefreshSignal {
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    fun register(listener: () -> Unit) {
+        if (!listeners.contains(listener)) listeners.add(listener)
+    }
+
+    fun unregister(listener: () -> Unit) {
+        listeners.remove(listener)
+    }
+
+    fun request() {
+        for (listener in listeners) listener()
+    }
+}

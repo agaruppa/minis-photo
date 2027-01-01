@@ -82,7 +82,10 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     @Volatile
     private var suppressAutoBackupUntilMs = 0L
 
+    private val folderOpsRefreshListener: () -> Unit = { checkForChanges() }
+
     init {
+        FolderOpsRefreshSignal.register(folderOpsRefreshListener)
         viewModelScope.launch {
             trashRepository.trashedMedia.collect { trashedList ->
                 val combined = loadCombinedTrash(trashedList)
@@ -614,6 +617,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         super.onCleared()
+        FolderOpsRefreshSignal.unregister(folderOpsRefreshListener)
         contentObserver?.let {
             runCatching {
                 getApplication<Application>().contentResolver.unregisterContentObserver(it)
