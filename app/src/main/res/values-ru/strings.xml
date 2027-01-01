@@ -1144,6 +1144,10 @@
     <string name="toast_folder_moved_count">Перемещено элементов: %1$d</string>
     <string name="toast_folder_copied_count">Скопировано элементов: %1$d</string>
     <string name="toast_folder_op_failed">Не удалось выполнить операцию</string>
+    <string name="toast_folder_op_no_access">Нет доступа к файлам — выдайте «Доступ ко всем файлам»</string>
+    <string name="toast_folder_op_no_space">Недостаточно свободного места</string>
+    <string name="folder_op_access_title">Нужен доступ ко всем файлам</string>
+    <string name="folder_op_access_desc">Чтобы перемещать, копировать и переименовывать файлы в папках, нужно разрешение «Доступ ко всем файлам» — иначе Android запрещает запись в DCIM, Download, Pictures и на SD-карту. Minis Photo работает на 100% офлайн и использует это разрешение только для файловых операций на устройстве.</string>
     <string name="toast_edited_saved_vault">Копия сохранена в «Скрытой папке»</string>
     <string name="toast_edited_overwritten_vault">Обновлено в «Скрытой папке»</string>
     <string name="editor_vault_save_hint">Сохранено приватно в «Скрытой папке»</string>

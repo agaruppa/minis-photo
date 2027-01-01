@@ -2,6 +2,7 @@
 
 package io.github.agaruppa.minisphoto.ui
 
+import android.Manifest
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -11,6 +12,8 @@ import android.os.Build
 import android.os.Environment
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -62,6 +65,7 @@ import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -78,6 +82,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -98,6 +103,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
 import io.github.agaruppa.minisphoto.R
 import io.github.agaruppa.minisphoto.data.AlbumAction
@@ -106,6 +114,7 @@ import io.github.agaruppa.minisphoto.data.GridSpacing
 import io.github.agaruppa.minisphoto.data.MediaImage
 import io.github.agaruppa.minisphoto.data.MediaRepository
 import io.github.agaruppa.minisphoto.data.SecureSharingMode
+import io.github.agaruppa.minisphoto.data.StorageAccess
 import io.github.agaruppa.minisphoto.data.uniqueDestinationFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -157,6 +166,9 @@ fun FolderBrowserScreen(
     var pendingFolderOp by remember { mutableStateOf<FolderOp?>(null) }
     var renameTarget by remember { mutableStateOf<File?>(null) }
     var pickerAlbums by remember { mutableStateOf<List<MediaAlbum>>(emptyList()) }
+    var pendingAfterAccess by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var awaitingAllFilesAccess by remember { mutableStateOf(false) }
+    var showStorageAccessDialog by remember { mutableStateOf(false) }
     val mediaRepository = remember { MediaRepository(context.applicationContext) }
 
     LaunchedEffect(pendingFolderOp) {
@@ -210,31 +222,117 @@ fun FolderBrowserScreen(
         selectedPaths = if (path in selectedPaths) selectedPaths - path else selectedPaths + path
     }
 
-    fun runFolderOp(op: FolderOp, targetDir: File) {
-        val paths = selectedPaths.toList()
-        pendingFolderOp = null
-        if (paths.isEmpty()) return
+    fun notifyOpFailure(outcome: FolderOpOutcome) {
+        val message = when {
+            outcome.accessDeniedCount > 0 -> R.string.toast_folder_op_no_access
+            outcome.noSpaceCount > 0 -> R.string.toast_folder_op_no_space
+            else -> R.string.toast_folder_op_failed
+        }
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    }
+
+    fun executeFolderOp(op: FolderOp, targetDir: File, paths: List<String>) {
         scope.launch {
-            val (newPaths, failedCount) = withContext(Dispatchers.IO) {
+            val outcome = withContext(Dispatchers.IO) {
                 moveOrCopyPaths(paths, targetDir, op == FolderOp.MOVE)
             }
-            if (newPaths.isNotEmpty()) {
-                MediaScannerConnection.scanFile(context, (paths + newPaths).toTypedArray(), null, null)
+            if (outcome.newPaths.isNotEmpty()) {
+                MediaScannerConnection.scanFile(context, (paths + outcome.newPaths).toTypedArray(), null, null)
                 Toast.makeText(
                     context,
                     context.getString(
                         if (op == FolderOp.MOVE) R.string.toast_folder_moved_count else R.string.toast_folder_copied_count,
-                        newPaths.size
+                        outcome.newPaths.size
                     ),
                     Toast.LENGTH_SHORT
                 ).show()
             }
-            if (failedCount > 0) {
-                Toast.makeText(context, R.string.toast_folder_op_failed, Toast.LENGTH_LONG).show()
-            }
+            if (outcome.failedCount > 0) notifyOpFailure(outcome)
             selectedPaths = emptySet()
             reloadNonce++
         }
+    }
+
+    fun performRename(file: File, newName: String) {
+        scope.launch {
+            val renamed = withContext(Dispatchers.IO) {
+                runCatching {
+                    val parent = file.parentFile ?: return@runCatching false
+                    val destination = File(parent, newName)
+                    !destination.exists() && file.renameTo(destination)
+                }.getOrDefault(false)
+            }
+            if (renamed) {
+                val newFile = file.parentFile?.let { File(it, newName) }
+                val scanPaths = listOfNotNull(file.absolutePath, newFile?.absolutePath)
+                MediaScannerConnection.scanFile(context, scanPaths.toTypedArray(), null, null)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.toast_rename_success, newName),
+                    Toast.LENGTH_SHORT
+                ).show()
+                selectedPaths = emptySet()
+                reloadNonce++
+            } else {
+                Toast.makeText(context, R.string.toast_rename_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val writePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val action = pendingAfterAccess
+        pendingAfterAccess = null
+        if (granted) {
+            action?.invoke()
+        } else {
+            Toast.makeText(context, R.string.toast_folder_op_no_access, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /**
+     * Файловая операция выполняется только при доступе к общему хранилищу: на Android 11+
+     * это `MANAGE_EXTERNAL_STORAGE` (All files access), без него запись в DCIM, Download,
+     * Pictures и на SD-карту молча отклоняется. Нет доступа — объясняем, зачем он нужен,
+     * и ведём в системные настройки; после возвращения (ON_RESUME) повторяем операцию.
+     */
+    fun withStorageAccess(action: () -> Unit) {
+        if (StorageAccess.hasWriteAccess(context)) {
+            action()
+            return
+        }
+        pendingAfterAccess = action
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            showStorageAccessDialog = true
+        } else {
+            writePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && awaitingAllFilesAccess) {
+                awaitingAllFilesAccess = false
+                val action = pendingAfterAccess
+                pendingAfterAccess = null
+                if (StorageAccess.hasWriteAccess(context)) {
+                    action?.invoke()
+                } else {
+                    Toast.makeText(context, R.string.toast_folder_op_no_access, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun runFolderOp(op: FolderOp, targetDir: File) {
+        val paths = selectedPaths.toList()
+        pendingFolderOp = null
+        if (paths.isEmpty()) return
+        withStorageAccess { executeFolderOp(op, targetDir, paths) }
     }
 
     Scaffold(
@@ -921,6 +1019,44 @@ fun FolderBrowserScreen(
         )
     }
 
+    if (showStorageAccessDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showStorageAccessDialog = false
+                pendingAfterAccess = null
+            },
+            icon = { Icon(Icons.Outlined.FolderOpen, null, tint = MaterialTheme.colorScheme.primary) },
+            title = { Text(stringResource(R.string.folder_op_access_title)) },
+            text = { Text(stringResource(R.string.folder_op_access_desc)) },
+            confirmButton = {
+                Button(onClick = {
+                    showStorageAccessDialog = false
+                    awaitingAllFilesAccess = true
+                    val intent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                        data = Uri.parse("package:${context.packageName}")
+                    }
+                    runCatching { context.startActivity(intent) }
+                        .onFailure {
+                            runCatching {
+                                context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                            }
+                        }
+                }) {
+                    Text(stringResource(R.string.action_grant_access))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showStorageAccessDialog = false
+                    pendingAfterAccess = null
+                    Toast.makeText(context, R.string.toast_folder_op_no_access, Toast.LENGTH_LONG).show()
+                }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
     val pendingOp = pendingFolderOp
     if (pendingOp != null) {
         AlbumPickerSheet(
@@ -942,29 +1078,7 @@ fun FolderBrowserScreen(
             onDismiss = { renameTarget = null },
             onConfirm = { newName ->
                 renameTarget = null
-                scope.launch {
-                    val renamed = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val parent = file.parentFile ?: return@runCatching false
-                            val destination = File(parent, newName)
-                            !destination.exists() && file.renameTo(destination)
-                        }.getOrDefault(false)
-                    }
-                    if (renamed) {
-                        val newFile = file.parentFile?.let { File(it, newName) }
-                        val scanPaths = listOfNotNull(file.absolutePath, newFile?.absolutePath)
-                        MediaScannerConnection.scanFile(context, scanPaths.toTypedArray(), null, null)
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.toast_rename_success, newName),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        selectedPaths = emptySet()
-                        reloadNonce++
-                    } else {
-                        Toast.makeText(context, R.string.toast_rename_failed, Toast.LENGTH_SHORT).show()
-                    }
-                }
+                withStorageAccess { performRename(file, newName) }
             },
             hint = if (pairedRawSibling) stringResource(R.string.rename_file_paired_hint) else null
         )
@@ -1005,11 +1119,14 @@ private fun hasPairedRawSibling(file: File): Boolean {
 /**
  * Moves or copies files/directories into [targetDir], never overwriting an existing entry:
  * a name clash gets the " (1)" suffix from [uniqueDestinationFile]. Returns the new paths
- * together with the number of failed items.
+ * plus the failure counters, so the caller can tell "no storage access" and "no free space"
+ * from a generic failure instead of showing one vague toast.
  */
-private fun moveOrCopyPaths(paths: List<String>, targetDir: File, move: Boolean): Pair<List<String>, Int> {
+private fun moveOrCopyPaths(paths: List<String>, targetDir: File, move: Boolean): FolderOpOutcome {
     val newPaths = mutableListOf<String>()
     var failedCount = 0
+    var accessDeniedCount = 0
+    var noSpaceCount = 0
     runCatching { if (!targetDir.exists()) targetDir.mkdirs() }
     val targetPath = targetDir.absolutePath
     val targetCanonical = runCatching { targetDir.canonicalPath }.getOrNull()
@@ -1034,6 +1151,16 @@ private fun moveOrCopyPaths(paths: List<String>, targetDir: File, move: Boolean)
             newPaths.add(dst.absolutePath)
             continue
         }
+        // Свободное место проверяем до копирования: usableSpace == 0 значит "неизвестно",
+        // такой случай не блокируем.
+        val needed = runCatching { if (src.isDirectory) treeSize(src) else src.length() }.getOrDefault(0L)
+        val free = runCatching { dst.parentFile?.usableSpace ?: 0L }.getOrDefault(0L)
+        if (needed > 0L && free > 0L && free < needed) {
+            noSpaceCount++
+            failedCount++
+            continue
+        }
+        var denied = false
         val copied = runCatching {
             if (src.isDirectory) {
                 src.copyRecursively(dst, overwrite = false)
@@ -1042,8 +1169,12 @@ private fun moveOrCopyPaths(paths: List<String>, targetDir: File, move: Boolean)
                 dst.setLastModified(src.lastModified())
             }
             dst.exists()
-        }.onFailure { runCatching { dst.deleteRecursively() } }.getOrDefault(false)
+        }.onFailure { error ->
+            denied = isAccessDenied(error)
+            runCatching { dst.deleteRecursively() }
+        }.getOrDefault(false)
         if (!copied) {
+            if (denied) accessDeniedCount++
             failedCount++
             continue
         }
@@ -1055,7 +1186,25 @@ private fun moveOrCopyPaths(paths: List<String>, targetDir: File, move: Boolean)
             if (!removed && src.exists()) failedCount++
         }
     }
-    return newPaths to failedCount
+    return FolderOpOutcome(newPaths, failedCount, accessDeniedCount, noSpaceCount)
+}
+
+/** Итог операции: новые пути и счётчики отказов по причинам. */
+private data class FolderOpOutcome(
+    val newPaths: List<String>,
+    val failedCount: Int,
+    val accessDeniedCount: Int,
+    val noSpaceCount: Int,
+)
+
+/** Суммарный размер дерева файлов (для проверки свободного места). */
+private fun treeSize(dir: File): Long =
+    dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+
+/** Отказ по правам (EACCES / Permission denied) — отдельно от прочих ошибок ввода-вывода. */
+private fun isAccessDenied(error: Throwable): Boolean {
+    val message = error.message ?: ""
+    return message.contains("EACCES") || message.contains("Permission denied", ignoreCase = true)
 }
 
 private data class Breadcrumb(val name: String, val file: File)

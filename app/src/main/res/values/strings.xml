@@ -1189,6 +1189,10 @@
     <string name="toast_folder_moved_count">Moved %1$d items</string>
     <string name="toast_folder_copied_count">Copied %1$d items</string>
     <string name="toast_folder_op_failed">Could not complete the operation</string>
+    <string name="toast_folder_op_no_access">No access to file storage — grant All files access</string>
+    <string name="toast_folder_op_no_space">Not enough free space</string>
+    <string name="folder_op_access_title">All files access needed</string>
+    <string name="folder_op_access_desc">Moving, copying and renaming files in folders needs the All files access permission — otherwise Android blocks writing to DCIM, Download, Pictures and the SD card. Minis Photo works 100% offline and uses this permission only for file operations on this device.</string>
 
     <!-- Locked Folder Editing (#280) -->
     <string name="toast_edited_saved_vault">Saved copy in Locked Folder</string>
