@@ -236,8 +236,15 @@ fun FolderBrowserScreen(
             val outcome = withContext(Dispatchers.IO) {
                 moveOrCopyPaths(paths, targetDir, op == FolderOp.MOVE)
             }
+            if (outcome.newPaths.isNotEmpty() || outcome.orphanPaths.isNotEmpty()) {
+                MediaScannerConnection.scanFile(
+                    context,
+                    (paths + outcome.newPaths + outcome.orphanPaths).toTypedArray(),
+                    null,
+                    null
+                )
+            }
             if (outcome.newPaths.isNotEmpty()) {
-                MediaScannerConnection.scanFile(context, (paths + outcome.newPaths).toTypedArray(), null, null)
                 Toast.makeText(
                     context,
                     context.getString(
@@ -246,6 +253,9 @@ fun FolderBrowserScreen(
                     ),
                     Toast.LENGTH_SHORT
                 ).show()
+            }
+            if (outcome.orphanPaths.isNotEmpty()) {
+                Toast.makeText(context, R.string.toast_folder_move_original_left, Toast.LENGTH_LONG).show()
             }
             if (outcome.failedCount > 0) notifyOpFailure(outcome)
             selectedPaths = emptySet()
@@ -276,6 +286,49 @@ fun FolderBrowserScreen(
             } else {
                 Toast.makeText(context, R.string.toast_rename_failed, Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    /**
+     * Deletes the selected files and directories. Runs only with storage access (see
+     * [withStorageAccess]); the scanner gets the real files, not the directory path, so their
+     * MediaStore rows disappear instead of lingering as ghosts.
+     */
+    fun performDelete(pathsToDelete: List<String>) {
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                val deleted = mutableListOf<String>()
+                val scannedFiles = mutableListOf<String>()
+                var failed = 0
+                for (p in pathsToDelete) {
+                    val f = File(p)
+                    if (f.isDirectory) {
+                        runCatching {
+                            f.walkTopDown().filter { it.isFile }.forEach { scannedFiles.add(it.absolutePath) }
+                        }
+                    } else {
+                        scannedFiles.add(f.absolutePath)
+                    }
+                    val ok = runCatching {
+                        if (f.isDirectory) f.deleteRecursively() else f.delete()
+                    }.getOrDefault(false)
+                    if (ok || !f.exists()) deleted.add(p) else failed++
+                }
+                DeleteOutcome(deleted, failed, scannedFiles)
+            }
+            if (outcome.deletedPaths.isNotEmpty()) {
+                MediaScannerConnection.scanFile(context, outcome.scannedFiles.toTypedArray(), null, null)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.toast_folder_deleted_count, outcome.deletedPaths.size),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            if (outcome.failedCount > 0) {
+                Toast.makeText(context, R.string.toast_folder_delete_failed, Toast.LENGTH_LONG).show()
+            }
+            selectedPaths = emptySet()
+            reloadNonce++
         }
     }
 
@@ -719,7 +772,7 @@ fun FolderBrowserScreen(
                                 modifier = Modifier.padding(top = 16.dp, bottom = 4.dp, start = 4.dp)
                             )
                         }
-                        items(mediaFiles, key = { it.id }) { image ->
+                        items(mediaFiles, key = { it.path }) { image ->
                             val isSelected = image.path in selectedPaths
                             Card(
                                 shape = RoundedCornerShape(cornerStyle.dp.dp),
@@ -912,7 +965,7 @@ fun FolderBrowserScreen(
                                 modifier = Modifier.padding(top = 16.dp, bottom = 4.dp, start = 4.dp)
                             )
                         }
-                        items(mediaFiles, key = { it.id }) { image ->
+                        items(mediaFiles, key = { it.path }) { image ->
                             val isSelected = image.path in selectedPaths
                             Box(
                                 modifier = Modifier
@@ -980,33 +1033,7 @@ fun FolderBrowserScreen(
                 TextButton(onClick = {
                     val pathsToDelete = selectedPaths.toList()
                     confirmDeleteDialog = false
-                    scope.launch {
-                        val (deletedPaths, failedCount) = withContext(Dispatchers.IO) {
-                            val deleted = mutableListOf<String>()
-                            var failed = 0
-                            for (p in pathsToDelete) {
-                                val f = File(p)
-                                val ok = runCatching {
-                                    if (f.isDirectory) f.deleteRecursively() else f.delete()
-                                }.getOrDefault(false)
-                                if (ok || !f.exists()) deleted.add(p) else failed++
-                            }
-                            deleted to failed
-                        }
-                        if (deletedPaths.isNotEmpty()) {
-                            MediaScannerConnection.scanFile(context, deletedPaths.toTypedArray(), null, null)
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.toast_folder_deleted_count, deletedPaths.size),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                        if (failedCount > 0) {
-                            Toast.makeText(context, R.string.toast_folder_delete_failed, Toast.LENGTH_LONG).show()
-                        }
-                        selectedPaths = emptySet()
-                        reloadNonce++
-                    }
+                    withStorageAccess { performDelete(pathsToDelete) }
                 }) {
                     Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
@@ -1124,6 +1151,7 @@ private fun hasPairedRawSibling(file: File): Boolean {
  */
 private fun moveOrCopyPaths(paths: List<String>, targetDir: File, move: Boolean): FolderOpOutcome {
     val newPaths = mutableListOf<String>()
+    val orphanPaths = mutableListOf<String>()
     var failedCount = 0
     var accessDeniedCount = 0
     var noSpaceCount = 0
@@ -1178,15 +1206,21 @@ private fun moveOrCopyPaths(paths: List<String>, targetDir: File, move: Boolean)
             failedCount++
             continue
         }
-        newPaths.add(dst.absolutePath)
         if (move) {
             val removed = runCatching {
                 if (src.isDirectory) src.deleteRecursively() else src.delete()
             }.getOrDefault(false)
-            if (!removed && src.exists()) failedCount++
+            if (removed || !src.exists()) {
+                newPaths.add(dst.absolutePath)
+            } else {
+                // Копия есть, оригинал остался: отдельный счётчик, в newPaths не попадает.
+                orphanPaths.add(dst.absolutePath)
+            }
+        } else {
+            newPaths.add(dst.absolutePath)
         }
     }
-    return FolderOpOutcome(newPaths, failedCount, accessDeniedCount, noSpaceCount)
+    return FolderOpOutcome(newPaths, failedCount, accessDeniedCount, noSpaceCount, orphanPaths)
 }
 
 /** Итог операции: новые пути и счётчики отказов по причинам. */
@@ -1195,6 +1229,15 @@ private data class FolderOpOutcome(
     val failedCount: Int,
     val accessDeniedCount: Int,
     val noSpaceCount: Int,
+    /** Перемещение: копия создана, оригинал удалить не удалось. */
+    val orphanPaths: List<String> = emptyList(),
+)
+
+/** Итог удаления: что удалено, сколько отказов и какие файлы отдать сканеру. */
+private data class DeleteOutcome(
+    val deletedPaths: List<String>,
+    val failedCount: Int,
+    val scannedFiles: List<String>,
 )
 
 /** Суммарный размер дерева файлов (для проверки свободного места). */
