@@ -338,8 +338,8 @@
     <string name="settings_theme_dark">Ciemny</string>
     <string name="settings_amoled_black_title">Głęboka czerń AMOLED</string>
     <string name="settings_amoled_black_desc">Idealnie czarne tło dla ekranów OLED zapewniające maksymalny kontrast</string>
-    <string name="settings_material_you_title">Dynamiczne kolory Material You</string>
-    <string name="settings_material_you_desc">Automatycznie dopasowuj kolory akcentów do tapety Twojego urządzenia</string>
+    <string name="settings_material_you_title">Motyw Minis</string>
+    <string name="settings_material_you_desc">Kolory synchronizują się z Minis Launcher; bez niego używana jest paleta Minis</string>
     <string name="settings_custom_accents">Własne palety akcentów</string>
     
     <string name="settings_section_layout">Układ i styl siatki</string>
@@ -631,7 +631,7 @@
     <string name="about_arch_title">Architektura</string>
     <string name="about_arch_desc">Lokalna galeria działająca w 100% offline, bez żadnych uprawnień sieciowych</string>
     <string name="about_ui_title">Interfejs i motywy</string>
-    <string name="about_ui_desc">Jetpack Compose, Material 3, dynamiczne kolory Material You i głęboka czerń AMOLED</string>
+    <string name="about_ui_desc">Jetpack Compose, Material 3, paleta Minis i głęboka czerń AMOLED</string>
     <string name="about_img_engine_title">Silnik renderowania obrazu</string>
     <string name="about_img_engine_desc">Potok Coil 3 z akceleracją sprzętową, podpróbkowaniem i buforowaniem map bitowych</string>
     <string name="about_vid_engine_title">Silnik wideo</string>
@@ -1026,7 +1026,7 @@
 
     <string name="settings_section_nav_behavior">Nawigacja i zachowanie</string>
     <string name="settings_section_privacy_security">Prywatność i bezpieczeństwo</string>
-    <string name="settings_hub_appearance_desc">Motyw, czerń AMOLED, Material You, akcenty</string>
+    <string name="settings_hub_appearance_desc">Motyw, czarny AMOLED, paleta Minis, akcenty</string>
     <string name="settings_hub_layout_desc">Mozaika lub siatka kwadratowa, narożniki, odstępy, rozmiar kafelków</string>
     <string name="settings_hub_badges_desc">Nagłówki osi czasu, formaty daty, plakietki multimediów</string>
     <string name="settings_hub_viewer_desc">Styl nagłówka, odtwarzanie wideo, gesty, powiększenie</string>

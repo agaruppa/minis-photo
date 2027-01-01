@@ -246,8 +246,8 @@
     <string name="settings_theme_dark">Темная</string>
     <string name="settings_amoled_black_title">Глубокий черный AMOLED</string>
     <string name="settings_amoled_black_desc">Абсолютно черный фон для OLED-экранов и максимальной контрастности</string>
-    <string name="settings_material_you_title">Динамические цвета Material You</string>
-    <string name="settings_material_you_desc">Автоматический подбор акцентных цветов под обои устройства</string>
+    <string name="settings_material_you_title">Тема Minis</string>
+    <string name="settings_material_you_desc">Цвета синхронизируются с Minis Launcher; без лончера — фирменная палитра Minis</string>
     <string name="settings_custom_accents">Пользовательские цветовые палитры</string>
 
     <string name="settings_section_layout">Макет и стиль сетки</string>
@@ -430,7 +430,7 @@
     <string name="about_arch_title">Архитектура</string>
     <string name="about_arch_desc">100% автономная локальная галерея без разрешений на доступ к сети</string>
     <string name="about_ui_title">Интерфейс и темы</string>
-    <string name="about_ui_desc">Jetpack Compose, Material 3, динамический Material You и глубокий черный AMOLED</string>
+    <string name="about_ui_desc">Jetpack Compose, Material 3, палитра Minis и глубокий чёрный AMOLED</string>
     <string name="about_img_engine_title">Движок изображений</string>
     <string name="about_img_engine_desc">Аппаратно-ускоренный конвейер Coil 3 с субдискретизацией и кэшированием растровых изображений</string>
     <string name="about_vid_engine_title">Видеодвижок</string>
@@ -993,7 +993,7 @@
     <string name="selection_action_select_all">Выбрать все</string>
     <string name="settings_section_nav_behavior">Навигация и поведение</string>
     <string name="settings_section_privacy_security">Приватность и безопасность</string>
-    <string name="settings_hub_appearance_desc">Тема, чёрный AMOLED, Material You, акценты</string>
+    <string name="settings_hub_appearance_desc">Тема, чёрный AMOLED, палитра Minis, акценты</string>
     <string name="settings_hub_layout_desc">Мозаика или квадратная сетка, скругления, отступы, размер плиток</string>
     <string name="settings_hub_badges_desc">Заголовки ленты, форматы дат, метки медиа</string>
     <string name="settings_hub_viewer_desc">Стиль заголовка, воспроизведение видео, жесты, зум</string>

@@ -246,8 +246,8 @@
     <string name="settings_theme_dark">ダーク</string>
     <string name="settings_amoled_black_title">AMOLED ピュアブラック</string>
     <string name="settings_amoled_black_desc">OLEDディスプレイ向けの高コントラストな完全な黒背景</string>
-    <string name="settings_material_you_title">Material You ダイナミックカラー</string>
-    <string name="settings_material_you_desc">端末の壁紙からアクセントカラーを自動抽出</string>
+    <string name="settings_material_you_title">Minis テーマ</string>
+    <string name="settings_material_you_desc">色は Minis Launcher と同期します。ない場合は Minis のパレットを使用します</string>
     <string name="settings_custom_accents">カスタムアクセントパレット</string>
 
     <string name="settings_section_layout">レイアウトとグリッドスタイル</string>
@@ -430,7 +430,7 @@
     <string name="about_arch_title">アーキテクチャ</string>
     <string name="about_arch_desc">ネットワーク権限ゼロの完全オフライン・ファーストローカルギャラリー</string>
     <string name="about_ui_title">UI とテーマ</string>
-    <string name="about_ui_desc">Jetpack Compose、Material 3、動的 Material You、AMOLED ピュアブラック</string>
+    <string name="about_ui_desc">Jetpack Compose、Material 3、Minis パレット、AMOLED ピュアブラック</string>
     <string name="about_img_engine_title">画像エンジン</string>
     <string name="about_img_engine_desc">サブサンプリングとビットマップキャッシュを備えた Coil 3 ハードウェアアクセラレーションパイプライン</string>
     <string name="about_vid_engine_title">動画エンジン</string>
@@ -993,7 +993,7 @@
     <string name="selection_action_select_all">すべて選択</string>
     <string name="settings_section_nav_behavior">ナビゲーションと動作</string>
     <string name="settings_section_privacy_security">プライバシーとセキュリティ</string>
-    <string name="settings_hub_appearance_desc">テーマ、AMOLED ブラック、Material You、アクセントカラー</string>
+    <string name="settings_hub_appearance_desc">テーマ、AMOLED ブラック、Minis パレット、アクセント</string>
     <string name="settings_hub_layout_desc">モザイクまたは正方形グリッド、角丸、間隔、タイルサイズ</string>
     <string name="settings_hub_badges_desc">タイムラインの見出し、日付形式、メディアのバッジ</string>
     <string name="settings_hub_viewer_desc">ヘッダーのスタイル、動画の再生、ジェスチャー、ズーム</string>

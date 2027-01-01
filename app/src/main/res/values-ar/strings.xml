@@ -255,8 +255,8 @@
     <string name="settings_theme_dark">داكن</string>
     <string name="settings_amoled_black_title">الأسود النقي لشاشات AMOLED</string>
     <string name="settings_amoled_black_desc">خلفية سوداء داكنة تماماً لشاشات OLED لأعلى درجات التباين وتوفير الطاقة</string>
-    <string name="settings_material_you_title">ألوان Material You الديناميكية</string>
-    <string name="settings_material_you_desc">استخراج ألوان التمييز تلقائياً من خلفية شاشة جهازك</string>
+    <string name="settings_material_you_title">سمة Minis</string>
+    <string name="settings_material_you_desc">تتزامن الألوان مع Minis Launcher، وبدونه تُستخدم لوحة ألوان Minis</string>
     <string name="settings_custom_accents">لوحات ألوان التمييز المخصصة</string>
 
     <string name="settings_section_layout">التخطيط وتنسيق الشبكة</string>
@@ -473,7 +473,7 @@
     <string name="about_arch_title">الهيكلية البرمجية</string>
     <string name="about_arch_desc">معرض محلي يعمل دون إنترنت بنسبة 100% وبدون أي أذونات شبكة إطلاقاً</string>
     <string name="about_ui_title">واجهة المستخدم والسمات</string>
-    <string name="about_ui_desc">مبني بـ Jetpack Compose وMaterial 3، مع دعم ألوان Material You والأسود النقي لـ AMOLED</string>
+    <string name="about_ui_desc">مبني بـ Jetpack Compose وMaterial 3، مع لوحة ألوان Minis والأسود النقي لـ AMOLED</string>
     <string name="about_img_engine_title">محرك معالجة الصور</string>
     <string name="about_img_engine_desc">محرك Coil 3 المُسرّع عتادياً مع دعم أخذ العينات الفرعية والتخزين المؤقت للصور</string>
     <string name="about_vid_engine_title">محرك تشغيل الفيديو</string>
@@ -1013,7 +1013,7 @@
     <string name="selection_action_select_all">تحديد الكل</string>
     <string name="settings_section_nav_behavior">التنقل والسلوك</string>
     <string name="settings_section_privacy_security">الخصوصية والأمان</string>
-    <string name="settings_hub_appearance_desc">المظهر والأسود AMOLED وMaterial You والألوان المميزة</string>
+    <string name="settings_hub_appearance_desc">السمة، أسود AMOLED، لوحة Minis، ألوان التمييز</string>
     <string name="settings_hub_layout_desc">شبكة فسيفسائية أو مربعة، الزوايا، التباعد، حجم المربعات</string>
     <string name="settings_hub_badges_desc">ترويسات المخطط الزمني، تنسيقات التاريخ، شارات الوسائط</string>
     <string name="settings_hub_viewer_desc">نمط الترويسة، تشغيل الفيديو، الإيماءات، التكبير</string>

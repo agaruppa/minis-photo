@@ -246,8 +246,8 @@
     <string name="settings_theme_dark">Koyu</string>
     <string name="settings_amoled_black_title">AMOLED Saf Siyah</string>
     <string name="settings_amoled_black_desc">OLED ekranlar ve maksimum kontrast için zifiri siyah arka plan</string>
-    <string name="settings_material_you_title">Material You Dinamik Renkler</string>
-    <string name="settings_material_you_desc">Vurgu renklerini cihazınızın duvar kâğıdından otomatik olarak al</string>
+    <string name="settings_material_you_title">Minis Teması</string>
+    <string name="settings_material_you_desc">Renkler Minis Launcher ile eşitlenir; yoksa Minis paleti kullanılır</string>
     <string name="settings_custom_accents">Özel Vurgu Paletleri</string>
 
     <string name="settings_section_layout">Düzen &amp; Izgara Stili</string>
@@ -430,7 +430,7 @@
     <string name="about_arch_title">Mimari</string>
     <string name="about_arch_desc">Sıfır ağ iznine sahip, %100 çevrimdışı öncelikli yerel galeri</string>
     <string name="about_ui_title">Arayüz &amp; Temalandırma</string>
-    <string name="about_ui_desc">Jetpack Compose, Material 3, dinamik Material You &amp; AMOLED saf siyah</string>
+    <string name="about_ui_desc">Jetpack Compose, Material 3, Minis paleti &amp; AMOLED saf siyah</string>
     <string name="about_img_engine_title">Görsel Motoru</string>
     <string name="about_img_engine_desc">Alt örnekleme ve bit eşlem önbelleğe alma özellikli Coil 3 donanım hızlandırmalı işlem hattı</string>
     <string name="about_vid_engine_title">Video Motoru</string>
@@ -993,7 +993,7 @@
     <string name="selection_action_select_all">Tümünü seç</string>
     <string name="settings_section_nav_behavior">Gezinme ve Davranış</string>
     <string name="settings_section_privacy_security">Gizlilik ve Güvenlik</string>
-    <string name="settings_hub_appearance_desc">Tema, AMOLED siyah, Material You, vurgu renkleri</string>
+    <string name="settings_hub_appearance_desc">Tema, AMOLED siyah, Minis paleti, vurgular</string>
     <string name="settings_hub_layout_desc">Mozaik veya kare ızgara, köşeler, aralık, karo boyutu</string>
     <string name="settings_hub_badges_desc">Zaman çizelgesi başlıkları, tarih biçimleri, medya rozetleri</string>
     <string name="settings_hub_viewer_desc">Başlık stili, video oynatma, hareketler, yakınlaştırma</string>

@@ -246,8 +246,8 @@
     <string name="settings_theme_dark">Oscuro</string>
     <string name="settings_amoled_black_title">Negro puro AMOLED</string>
     <string name="settings_amoled_black_desc">Fondo completamente negro para pantallas OLED y máximo contraste</string>
-    <string name="settings_material_you_title">Colores dinámicos Material You</string>
-    <string name="settings_material_you_desc">Extrae colores de énfasis automáticamente del fondo de pantalla de tu dispositivo</string>
+    <string name="settings_material_you_title">Tema Minis</string>
+    <string name="settings_material_you_desc">Los colores se sincronizan con Minis Launcher; sin él se usa la paleta de Minis</string>
     <string name="settings_custom_accents">Paletas de énfasis personalizadas</string>
 
     <string name="settings_section_layout">Diseño &amp; Estilo de cuadrícula</string>
@@ -430,7 +430,7 @@
     <string name="about_arch_title">Arquitectura</string>
     <string name="about_arch_desc">Galería local 100% sin conexión con cero permisos de red</string>
     <string name="about_ui_title">IU &amp; Temas</string>
-    <string name="about_ui_desc">Jetpack Compose, Material 3, Material You dinámico &amp; negro AMOLED</string>
+    <string name="about_ui_desc">Jetpack Compose, Material 3, paleta de Minis &amp; negro AMOLED</string>
     <string name="about_img_engine_title">Motor de imágenes</string>
     <string name="about_img_engine_desc">Procesamiento acelerado por hardware con Coil 3, submuestreo &amp; caché de mapas de bits</string>
     <string name="about_vid_engine_title">Motor de video</string>
@@ -993,7 +993,7 @@
     <string name="selection_action_select_all">Seleccionar todo</string>
     <string name="settings_section_nav_behavior">Navegación y comportamiento</string>
     <string name="settings_section_privacy_security">Privacidad y seguridad</string>
-    <string name="settings_hub_appearance_desc">Tema, negro AMOLED, Material You, colores de acento</string>
+    <string name="settings_hub_appearance_desc">Tema, negro AMOLED, paleta Minis, acentos</string>
     <string name="settings_hub_layout_desc">Cuadrícula en mosaico o cuadrada, esquinas, espaciado, tamaño de miniatura</string>
     <string name="settings_hub_badges_desc">Encabezados de cronología, formatos de fecha, insignias de medios</string>
     <string name="settings_hub_viewer_desc">Estilo del encabezado, reproducción de vídeo, gestos, zoom</string>

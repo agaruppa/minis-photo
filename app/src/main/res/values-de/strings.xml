@@ -248,8 +248,8 @@
     <string name="settings_theme_dark">Dunkel</string>
     <string name="settings_amoled_black_title">AMOLED-Tiefschwarz</string>
     <string name="settings_amoled_black_desc">Tiefschwarzer Hintergrund für OLED-Displays und maximalen Kontrast</string>
-    <string name="settings_material_you_title">Dynamische Farben (Material You)</string>
-    <string name="settings_material_you_desc">Akzentfarben automatisch aus deinem Hintergrundbild übernehmen</string>
+    <string name="settings_material_you_title">Minis-Design</string>
+    <string name="settings_material_you_desc">Farben werden mit Minis Launcher synchronisiert; ohne ihn gilt die Minis-Palette</string>
     <string name="settings_custom_accents">Eigene Farbakzente</string>
 
     <string name="settings_section_layout">Layout &amp; Rasterstil</string>
@@ -432,7 +432,7 @@
     <string name="about_arch_title">Architektur</string>
     <string name="about_arch_desc">100 % Offline-First-Lokale Galerie ohne Netzwerkberechtigungen</string>
     <string name="about_ui_title">Benutzeroberfläche &amp; Design</string>
-    <string name="about_ui_desc">Jetpack Compose, Material 3, dynamisches Material You &amp; AMOLED-Schwarz</string>
+    <string name="about_ui_desc">Jetpack Compose, Material 3, Minis-Palette &amp; AMOLED-Schwarz</string>
     <string name="about_img_engine_title">Bild-Engine</string>
     <string name="about_img_engine_desc">Hardwarebeschleunigte Coil 3-Pipeline mit Subsampling &amp; Bitmap-Caching</string>
     <string name="about_vid_engine_title">Video-Engine</string>
@@ -993,7 +993,7 @@
     <string name="selection_action_select_all">Alle auswählen</string>
     <string name="settings_section_nav_behavior">Navigation &amp; Verhalten</string>
     <string name="settings_section_privacy_security">Privatsphäre &amp; Sicherheit</string>
-    <string name="settings_hub_appearance_desc">Design, AMOLED-Schwarz, Material You, Akzentfarben</string>
+    <string name="settings_hub_appearance_desc">Design, AMOLED-Schwarz, Minis-Palette, Akzentfarben</string>
     <string name="settings_hub_layout_desc">Mosaik- oder Quadratraster, Ecken, Abstände, Kachelgröße</string>
     <string name="settings_hub_badges_desc">Zeitleisten-Kopfzeilen, Datumsformate, Medien-Badges</string>
     <string name="settings_hub_viewer_desc">Kopfzeilenstil, Videowiedergabe, Gesten, Zoom</string>

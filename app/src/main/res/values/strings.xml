@@ -338,8 +338,8 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_amoled_black_title">AMOLED Pure Black</string>
     <string name="settings_amoled_black_desc">Pitch-black background for OLED displays and maximum contrast</string>
-    <string name="settings_material_you_title">Material You Dynamic Colors</string>
-    <string name="settings_material_you_desc">Extract accent colors automatically from your device wallpaper</string>
+    <string name="settings_material_you_title">Minis Theme</string>
+    <string name="settings_material_you_desc">Colors sync with Minis Launcher; without it the signature Minis palette is used</string>
     <string name="settings_custom_accents">Custom Accent Palettes</string>
 
     <string name="settings_section_layout">Layout &amp; Grid Styling</string>
@@ -635,7 +635,7 @@
     <string name="about_arch_title">Architecture</string>
     <string name="about_arch_desc">100% Offline-first local gallery with zero network permissions</string>
     <string name="about_ui_title">UI &amp; Theming</string>
-    <string name="about_ui_desc">Jetpack Compose, Material 3, dynamic Material You &amp; AMOLED black</string>
+    <string name="about_ui_desc">Jetpack Compose, Material 3, Minis palette &amp; AMOLED black</string>
     <string name="about_img_engine_title">Image Engine</string>
     <string name="about_img_engine_desc">Coil 3 hardware-accelerated pipeline with sub-sampling &amp; bitmap caching</string>
     <string name="about_vid_engine_title">Video Engine</string>
@@ -1030,7 +1030,7 @@
 
     <string name="settings_section_nav_behavior">Navigation &amp; Behavior</string>
     <string name="settings_section_privacy_security">Privacy &amp; Security</string>
-    <string name="settings_hub_appearance_desc">Theme, AMOLED black, Material You, accents</string>
+    <string name="settings_hub_appearance_desc">Theme, AMOLED black, Minis palette, accents</string>
     <string name="settings_hub_layout_desc">Mosaic or square grid, corners, spacing, tile size</string>
     <string name="settings_hub_badges_desc">Timeline headers, date formats, media badges</string>
     <string name="settings_hub_viewer_desc">Header style, video playback, gestures, zoom</string>

@@ -246,8 +246,8 @@
     <string name="settings_theme_dark">Scuro</string>
     <string name="settings_amoled_black_title">Nero assoluto AMOLED</string>
     <string name="settings_amoled_black_desc">Sfondo completamente nero per schermi OLED e contrasto ottimale</string>
-    <string name="settings_material_you_title">Colori dinamici Material You</string>
-    <string name="settings_material_you_desc">Estrai automaticamente i colori di accento dallo sfondo del dispositivo</string>
+    <string name="settings_material_you_title">Tema Minis</string>
+    <string name="settings_material_you_desc">I colori si sincronizzano con Minis Launcher; senza di esso si usa la palette Minis</string>
     <string name="settings_custom_accents">Palette di colori personalizzate</string>
 
     <string name="settings_section_layout">Layout e stile della griglia</string>
@@ -430,7 +430,7 @@
     <string name="about_arch_title">Architettura</string>
     <string name="about_arch_desc">Galleria locale 100% offline con zero autorizzazioni di rete</string>
     <string name="about_ui_title">Interfaccia utente e temi</string>
-    <string name="about_ui_desc">Jetpack Compose, Material 3, Material You dinamico e nero assoluto AMOLED</string>
+    <string name="about_ui_desc">Jetpack Compose, Material 3, palette Minis e nero assoluto AMOLED</string>
     <string name="about_img_engine_title">Motore di rendering immagini</string>
     <string name="about_img_engine_desc">Pipeline Coil 3 con accelerazione hardware, sub-sampling e caching bitmap</string>
     <string name="about_vid_engine_title">Motore video</string>
@@ -993,7 +993,7 @@
     <string name="selection_action_select_all">Seleziona tutto</string>
     <string name="settings_section_nav_behavior">Navigazione e comportamento</string>
     <string name="settings_section_privacy_security">Privacy e sicurezza</string>
-    <string name="settings_hub_appearance_desc">Tema, nero AMOLED, Material You, colori d\'accento</string>
+    <string name="settings_hub_appearance_desc">Tema, nero AMOLED, palette Minis, accenti</string>
     <string name="settings_hub_layout_desc">Griglia a mosaico o quadrata, angoli, spaziatura, dimensione miniature</string>
     <string name="settings_hub_badges_desc">Intestazioni cronologia, formati data, badge dei media</string>
     <string name="settings_hub_viewer_desc">Stile intestazione, riproduzione video, gesti, zoom</string>
