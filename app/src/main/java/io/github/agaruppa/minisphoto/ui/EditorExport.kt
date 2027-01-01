@@ -660,21 +660,23 @@ private fun renderTextOverlays(target: Bitmap, overlays: List<TextOverlay>, crop
         val pxSize = (overlay.textSizeRatio / crop.width()) * target.width
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = overlay.color
-            textSize = pxSize.coerceAtLeast(16f)
+            textSize = pxSize.coerceAtLeast(14f)
             textAlign = Paint.Align.CENTER
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
         val bounds = android.graphics.Rect()
         textPaint.getTextBounds(overlay.text, 0, overlay.text.length, bounds)
         val actualPxSize = textPaint.textSize
+        val capBounds = android.graphics.Rect()
+        textPaint.getTextBounds("H", 0, 1, capBounds)
+        val capH = capBounds.height().toFloat()
+        val inkTop = -bounds.top.toFloat()
+        val bodyH = if (capH <= 0f) inkTop else minOf(inkTop, capH)
         val paddingX = actualPxSize * 0.4f
-        val paddingY = actualPxSize * 0.25f
-        val bgRect = RectF(
-            x - bounds.width() / 2f - paddingX,
-            y - bounds.height() / 2f - paddingY,
-            x + bounds.width() / 2f + paddingX,
-            y + bounds.height() / 2f + paddingY
-        )
+        val paddingY = actualPxSize * 0.3f
+        val halfW = bounds.width() / 2f + paddingX
+        val halfH = maxOf(bodyH / 2f, textPaint.fontMetrics.descent) + paddingY
+        val bgRect = RectF(x - halfW, y - halfH, x + halfW, y + halfH)
         canvas.save()
         canvas.rotate(overlay.rotationDeg, x, y)
         if (overlay.bgColor != 0) {
@@ -684,8 +686,9 @@ private fun renderTextOverlays(target: Bitmap, overlays: List<TextOverlay>, crop
             }
             canvas.drawRoundRect(bgRect, actualPxSize * 0.25f, actualPxSize * 0.25f, bgPaint)
         }
-        val textY = y + bounds.height() / 2f - bounds.bottom
-        canvas.drawText(overlay.text, x, textY, textPaint)
+        val textY = y + bodyH / 2f
+        val drawX = x + (textPaint.measureText(overlay.text) / 2f - (bounds.left + bounds.right) / 2f)
+        canvas.drawText(overlay.text, drawX, textY, textPaint)
         canvas.restore()
     }
 }

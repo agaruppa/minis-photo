@@ -502,7 +502,19 @@ class EditorCanvasView(context: Context) : View(context) {
         val paint = textOverlayPaint(overlay)
         val bounds = Rect()
         paint.getTextBounds(overlay.text, 0, overlay.text.length, bounds)
-        return (bounds.width() / 2f + paint.textSize * 0.4f) to (bounds.height() / 2f + paint.textSize * 0.25f)
+        val pxSize = paint.textSize
+        val bodyH = textOverlayBodyHeight(paint, bounds)
+        val halfW = bounds.width() / 2f + pxSize * 0.4f
+        val halfH = maxOf(bodyH / 2f, paint.fontMetrics.descent) + pxSize * 0.3f
+        return halfW to halfH
+    }
+
+    private fun textOverlayBodyHeight(paint: Paint, bounds: Rect): Float {
+        val capBounds = Rect()
+        paint.getTextBounds("H", 0, 1, capBounds)
+        val capH = capBounds.height().toFloat()
+        val inkTop = -bounds.top.toFloat()
+        return if (capH <= 0f) inkTop else minOf(inkTop, capH)
     }
 
     private fun overlayLocalPoint(overlay: TextOverlay, viewX: Float, viewY: Float): Pair<Float, Float> {
@@ -532,14 +544,12 @@ class EditorCanvasView(context: Context) : View(context) {
             val bounds = Rect()
             textPaint.getTextBounds(overlay.text, 0, overlay.text.length, bounds)
             val pxSize = textPaint.textSize
+            val bodyH = textOverlayBodyHeight(textPaint, bounds)
             val paddingX = pxSize * 0.4f
-            val paddingY = pxSize * 0.25f
-            val bgRect = RectF(
-                vx - bounds.width() / 2f - paddingX,
-                vy - bounds.height() / 2f - paddingY,
-                vx + bounds.width() / 2f + paddingX,
-                vy + bounds.height() / 2f + paddingY
-            )
+            val paddingY = pxSize * 0.3f
+            val halfW = bounds.width() / 2f + paddingX
+            val halfH = maxOf(bodyH / 2f, textPaint.fontMetrics.descent) + paddingY
+            val bgRect = RectF(vx - halfW, vy - halfH, vx + halfW, vy + halfH)
             canvas.save()
             canvas.rotate(overlay.rotationDeg, vx, vy)
             if (overlay.bgColor != 0) {
@@ -549,8 +559,9 @@ class EditorCanvasView(context: Context) : View(context) {
                 }
                 canvas.drawRoundRect(bgRect, pxSize * 0.25f, pxSize * 0.25f, bgPaint)
             }
-            val textY = vy + bounds.height() / 2f - bounds.bottom
-            canvas.drawText(overlay.text, vx, textY, textPaint)
+            val textY = vy + bodyH / 2f
+            val drawX = vx + (textPaint.measureText(overlay.text) / 2f - (bounds.left + bounds.right) / 2f)
+            canvas.drawText(overlay.text, drawX, textY, textPaint)
             canvas.restore()
         }
     }
@@ -561,8 +572,9 @@ class EditorCanvasView(context: Context) : View(context) {
         val bounds = Rect()
         textPaint.getTextBounds(overlay.text, 0, overlay.text.length, bounds)
         val pxSize = textPaint.textSize
+        val bodyH = textOverlayBodyHeight(textPaint, bounds)
         val halfW = bounds.width() / 2f + pxSize * 0.4f
-        val halfH = bounds.height() / 2f + pxSize * 0.25f
+        val halfH = maxOf(bodyH / 2f, textPaint.fontMetrics.descent) + pxSize * 0.3f
         val density = resources.displayMetrics.density
         val invZoom = 1f / userZoom.coerceAtLeast(1f)
         val handleR = 7f * density * invZoom
