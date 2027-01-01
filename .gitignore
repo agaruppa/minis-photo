@@ -48,3 +48,6 @@ AGENTS.md
 Agents.md
 agents.md
 
+
+# Release signing (local only)
+key.properties
