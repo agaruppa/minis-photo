@@ -10,6 +10,7 @@ import coil3.decode.ExifOrientationStrategy
 import coil3.decode.StaticImageDecoder
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
+import io.github.agaruppa.minisphoto.ui.theme.MinisPaletteProvider
 import io.github.agaruppa.minisphoto.decoder.AvifCoilDecoder
 import io.github.agaruppa.minisphoto.decoder.RawCoilDecoder
 
@@ -22,6 +23,9 @@ class MinisPhotoApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Палитра Minis (SPEC-IRIS §7.2): тёплый кэш в StateFlow, ContentObserver на
+        // провайдер лончера, фоновое обновление. Лончера нет — палитры нет, без падений.
+        runCatching { MinisPaletteProvider.install(this) }
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {

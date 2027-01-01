@@ -104,17 +104,24 @@ fun MinisPhotoTheme(
     accentColor: AccentColor = AccentColor.VIOLET,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     amoledBlack: Boolean = false,
+    palette: MinisPalette? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val isSystemDark = isSystemInDarkTheme()
-    val isDark = when (themeMode) {
+    // Палитра Minis (SPEC-IRIS §7.3) заменяет источник для ветки «Как в Minis»
+    // (AccentColor.MATERIAL_YOU): тёмность берётся из палитры лончера, amoledBlack
+    // при активной палитре не применяется. Ручные акценты и MONOCHROME — как раньше.
+    val minisPalette = palette?.takeIf { accentColor == AccentColor.MATERIAL_YOU }
+    val isDark = if (minisPalette != null) minisPalette.isDark else when (themeMode) {
         ThemeMode.SYSTEM -> isSystemDark
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
 
-    val colors = if (accentColor == AccentColor.MONOCHROME) {
+    val colors = if (minisPalette != null) {
+        minisPalette.toColorScheme()
+    } else if (accentColor == AccentColor.MONOCHROME) {
         if (isDark) createMonochromeDarkPalette(amoledBlack) else createMonochromeLightPalette()
     } else if (accentColor == AccentColor.MATERIAL_YOU && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val dynamicScheme = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)

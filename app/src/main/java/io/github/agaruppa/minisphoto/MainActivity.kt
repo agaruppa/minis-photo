@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.agaruppa.minisphoto.data.SettingsPreferences
 import io.github.agaruppa.minisphoto.data.ThemeMode
+import io.github.agaruppa.minisphoto.ui.theme.MinisPaletteProvider
 import io.github.agaruppa.minisphoto.ui.theme.MinisPhotoTheme
 import io.github.agaruppa.minisphoto.ui.GalleryApp
 
@@ -118,10 +119,12 @@ class MainActivity : ComponentActivity() {
             val intentGeneration = intentGenerationState.value
 
             val settings by settingsPreferences.state.collectAsStateWithLifecycle()
+            val minisPalette by MinisPaletteProvider.palette.collectAsStateWithLifecycle()
             MinisPhotoTheme(
                 themeMode = settings.themeMode,
                 amoledBlack = settings.amoledBlack,
                 accentColor = settings.accentColor,
+                palette = minisPalette,
             ) {
                 GalleryApp(
                     settings = settings,
