@@ -1515,15 +1515,11 @@ class MediaRepository(private val context: Context) {
         // Direct filesystem rename fallback (for Android <= 28 or full storage access)
         if (srcFile != null && srcFile.exists() && srcFile.parentFile != null) {
             val parent = srcFile.parentFile!!
-            var destFile = File(parent, finalName)
+            val destFile = File(parent, finalName)
             if (destFile.exists() && destFile.absolutePath != srcFile.absolutePath) {
-                val base = finalName.substringBeforeLast('.')
-                val ext = if (finalName.contains('.')) ".${finalName.substringAfterLast('.')}" else ""
-                var index = 1
-                while (destFile.exists()) {
-                    destFile = File(parent, "$base ($index)$ext")
-                    index++
-                }
+                // A taken name fails the rename instead of silently becoming "name (1).jpg";
+                // the UI reports it as "a file with this name already exists".
+                return@withContext null
             }
             val lastModified = srcFile.lastModified()
             val renamed = runCatching { srcFile.renameTo(destFile) }.getOrDefault(false)

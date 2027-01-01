@@ -3295,14 +3295,24 @@ internal fun GalleryScaffold(
             currentName = item.name,
             onDismiss = { renameTarget = null },
             onConfirm = { newName ->
-                onRenameMedia(item, newName) { updated ->
-                    if (updated != null) {
-                        Toast.makeText(context, context.getString(R.string.toast_rename_success, updated.name), Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(context, R.string.toast_rename_failed, Toast.LENGTH_SHORT).show()
-                    }
+                // The repository refuses a taken name; tell the user why instead of a generic failure.
+                val targetDir = item.path.substringBeforeLast('/', "")
+                val nameTaken = targetDir.isNotEmpty() && images.any { other ->
+                    other.id != item.id && other.name == newName &&
+                        other.path.substringBeforeLast('/', "") == targetDir
                 }
-                renameTarget = null
+                if (nameTaken) {
+                    Toast.makeText(context, R.string.toast_rename_name_taken, Toast.LENGTH_SHORT).show()
+                } else {
+                    onRenameMedia(item, newName) { updated ->
+                        if (updated != null) {
+                            Toast.makeText(context, context.getString(R.string.toast_rename_success, updated.name), Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, R.string.toast_rename_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    renameTarget = null
+                }
             },
             hint = if (item.pairedRaw != null) stringResource(R.string.rename_file_paired_hint) else null
         )
