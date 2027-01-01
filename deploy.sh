@@ -7,8 +7,8 @@ cd "$SCRIPT_DIR"
 RISH="${HOME}/shizuku/rish"
 SDK="${PREFIX}/opt/android-sdk"
 APK="$SCRIPT_DIR/app/build/outputs/apk/optimized/app-optimized.apk"
-DEVICE_APK="/data/local/tmp/iris-gallery-debug.apk"
-PACKAGE="com.iris.gallery"
+DEVICE_APK="/data/local/tmp/minisphoto-debug.apk"
+PACKAGE="io.github.agaruppa.minisphoto"
 
 if [ ! -f "$RISH" ]; then
     echo "Shizuku rish was not found at $RISH"
@@ -17,10 +17,10 @@ fi
 
 GRADLEW="$SCRIPT_DIR/gradlew"
 if [ ! -f "$GRADLEW" ]; then
-    GRADLEW="$SCRIPT_DIR/../iris/gradlew"
+    GRADLEW="$SCRIPT_DIR/../minis-photo/gradlew"
 fi
 
-echo "Building Iris Gallery (assembleOptimized)…"
+echo "Building Minis Photo (assembleOptimized)…"
 ANDROID_HOME="$SDK" "$GRADLEW" assembleOptimized
 
 if [ ! -f "$APK" ]; then
@@ -35,4 +35,4 @@ echo "Installing and launching…"
 "$RISH" -c "pm install -r -d $DEVICE_APK"
 "$RISH" -c "am start -n $PACKAGE/.MainActivity"
 
-echo "Iris Gallery is deployed and running."
+echo "Minis Photo is deployed and running."
