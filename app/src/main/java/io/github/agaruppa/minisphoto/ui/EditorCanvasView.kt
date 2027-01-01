@@ -108,6 +108,9 @@ class EditorCanvasView(context: Context) : View(context) {
     private val redoHistory = mutableListOf<AnnotationSnapshot>()
     private var eraserCursor: BrushPoint? = null
     private var eraseGesturePushed = false
+    private var textGesturePushed = false
+    /** Overlay whose attribute edit currently owns the top undo step (see [pushTextEditHistory]). */
+    private var openTextEditId: Long? = null
     private var cropHandle = -1
     private var lastCropPoint = BrushPoint(0f, 0f)
     private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -135,15 +138,35 @@ class EditorCanvasView(context: Context) : View(context) {
         undoHistory.add(currentSnapshot())
         if (undoHistory.size > MAX_STROKE_HISTORY) undoHistory.removeAt(0)
         redoHistory.clear()
+        openTextEditId = null
+        notifyHistoryChanged()
     }
 
-    private fun currentSnapshot() = AnnotationSnapshot(session.strokes.toList(), session.textOverlays.toList())
+    /**
+     * Pushes one undo step for a text attribute edit. Consecutive edits of the same overlay
+     * (dragging the size slider, cycling the background) collapse into that single step until
+     * any other history action closes it.
+     */
+    private fun pushTextEditHistory(overlayId: Long) {
+        if (openTextEditId == overlayId) return
+        pushHistory()
+        openTextEditId = overlayId
+    }
+
+    // BrushStroke.points and TextOverlay fields are mutable and mutated in place, so snapshots
+    // must hold deep copies: a shallow toList() kept sharing the live objects and undo restored
+    // the already-mutated state.
+    private fun currentSnapshot() = AnnotationSnapshot(
+        session.strokes.map { it.copy(points = it.points.toMutableList()) },
+        session.textOverlays.map { it.copy() }
+    )
 
     private fun restoreStrokes(snapshot: AnnotationSnapshot) {
+        openTextEditId = null
         session.strokes.clear()
-        session.strokes.addAll(snapshot.strokes)
+        session.strokes.addAll(snapshot.strokes.map { it.copy(points = it.points.toMutableList()) })
         session.textOverlays.clear()
-        session.textOverlays.addAll(snapshot.overlays)
+        session.textOverlays.addAll(snapshot.overlays.map { it.copy() })
         if (session.textOverlays.none { it.id == selectedTextId }) {
             selectedTextId = null
             onTextSelected?.invoke(null)
@@ -630,6 +653,7 @@ class EditorCanvasView(context: Context) : View(context) {
             bgColor = bgColor,
             textSizeRatio = sizeRatio
         )
+        pushHistory()
         session.textOverlays.add(overlay)
         selectedTextId = overlay.id
         invalidate()
@@ -638,6 +662,9 @@ class EditorCanvasView(context: Context) : View(context) {
 
     fun updateSelectedText(text: String, color: Int, bgColor: Int, sizeRatio: Float) {
         val overlay = session.textOverlays.find { it.id == selectedTextId } ?: return
+        if (overlay.text == text && overlay.color == color && overlay.bgColor == bgColor &&
+            overlay.textSizeRatio == sizeRatio) return
+        pushTextEditHistory(overlay.id)
         overlay.text = text
         overlay.color = color
         overlay.bgColor = bgColor
@@ -647,11 +674,16 @@ class EditorCanvasView(context: Context) : View(context) {
 
     fun setSelectedTextRotation(deg: Float) {
         val overlay = session.textOverlays.find { it.id == selectedTextId } ?: return
-        overlay.rotationDeg = normalizeAngle(deg)
+        val normalized = normalizeAngle(deg)
+        if (overlay.rotationDeg == normalized) return
+        pushTextEditHistory(overlay.id)
+        overlay.rotationDeg = normalized
         invalidate()
     }
 
     fun removeSelectedText() {
+        if (session.textOverlays.none { it.id == selectedTextId }) return
+        pushHistory()
         session.textOverlays.removeAll { it.id == selectedTextId }
         selectedTextId = null
         invalidate()
@@ -724,6 +756,7 @@ class EditorCanvasView(context: Context) : View(context) {
 
                 if (!isTwoFingerTextGesture) {
                     isTwoFingerTextGesture = true
+                    textGesturePushed = false
                     twoFingerStartSpan = span
                     twoFingerStartAngle = angle
                     twoFingerStartSize = selectedTextForTwoFinger.textSizeRatio
@@ -732,6 +765,10 @@ class EditorCanvasView(context: Context) : View(context) {
                     twoFingerStartOverlayY = selectedTextForTwoFinger.y
                     twoFingerStartMidPoint = midPoint
                 } else {
+                    if (!textGesturePushed) {
+                        pushHistory()
+                        textGesturePushed = true
+                    }
                     val scaleRatio = span / twoFingerStartSpan.coerceAtLeast(1f)
                     selectedTextForTwoFinger.textSizeRatio =
                         (twoFingerStartSize * scaleRatio).coerceIn(TEXT_SIZE_MIN, TEXT_SIZE_MAX)
@@ -1058,6 +1095,7 @@ class EditorCanvasView(context: Context) : View(context) {
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                textGesturePushed = false
                 val selected = session.textOverlays.find { it.id == selectedTextId }
                 var consumed = false
                 if (selected != null) {
@@ -1113,6 +1151,12 @@ class EditorCanvasView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_MOVE -> {
                 val overlay = draggedTextOverlay ?: session.textOverlays.find { it.id == selectedTextId } ?: return
+                if (textGesture == TextGesture.NONE) return
+                if (!textGesturePushed) {
+                    // One undo step per gesture, taken right before the first mutation.
+                    pushHistory()
+                    textGesturePushed = true
+                }
                 when (textGesture) {
                     TextGesture.DRAG -> {
                         overlay.x = (point.x + textDragOffsetX).coerceIn(0.02f, 0.98f)

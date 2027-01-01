@@ -168,6 +168,9 @@ internal fun readEditorExifTags(context: Context, sourceImage: MediaImage): Map<
             map["XPTitle"] = effectiveTitle
         }
         map
+    }.onFailure { error ->
+        // Not silent: an unreadable source EXIF means the overwritten file would lose its metadata.
+        android.util.Log.w("MinisPhoto", "editor: EXIF read failed for ${sourceImage.name}", error)
     }.getOrDefault(emptyMap())
 }
 
@@ -514,25 +517,47 @@ internal suspend fun performOverwriteWrite(
         if (!written) return@withContext false
     } else {
         val targetUri = canonicalMediaUri(context, image)
-        val written = context.contentResolver.openOutputStream(targetUri)?.use { out ->
-            out.write(bytes)
-            true
-        } ?: false
+        val targetFile = image.path.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.exists() }
+        if (targetFile != null) {
+            // Same staging as the file branch: opening the MediaStore URI for writing truncates
+            // the original immediately, so write a sibling temp file and swap it in atomically.
+            val parent = targetFile.absoluteFile.parentFile ?: return@withContext false
+            val tempFile = File(parent, ".${targetFile.name}.minisphoto_tmp")
+            val written = runCatching {
+                tempFile.writeBytes(bytes)
+                applyExifToFile(tempFile, tags)
+                java.nio.file.Files.move(
+                    tempFile.toPath(),
+                    targetFile.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                )
+                true
+            }.getOrElse {
+                runCatching { tempFile.delete() }
+                false
+            }
+            if (!written) return@withContext false
+        } else {
+            // No real path behind the row (pure MediaStore access): the only writable target is
+            // the URI itself, so the write stays non-atomic.
+            val written = context.contentResolver.openOutputStream(targetUri)?.use { out ->
+                out.write(bytes)
+                true
+            } ?: false
 
-        if (!written) return@withContext false
+            if (!written) return@withContext false
 
-        if (tags.isNotEmpty()) {
-            runCatching {
-                context.contentResolver.openFileDescriptor(targetUri, "rw")?.use { pfd ->
-                    val dstExif = ExifInterface(pfd.fileDescriptor)
-                    applyExifTags(dstExif, tags)
-                    dstExif.saveAttributes()
+            if (tags.isNotEmpty()) {
+                runCatching {
+                    context.contentResolver.openFileDescriptor(targetUri, "rw")?.use { pfd ->
+                        val dstExif = ExifInterface(pfd.fileDescriptor)
+                        applyExifTags(dstExif, tags)
+                        dstExif.saveAttributes()
+                    }
+                }.onFailure { error ->
+                    android.util.Log.w("MinisPhoto", "editor: EXIF write to $targetUri failed", error)
                 }
             }
-        }
-
-        if (image.path.isNotBlank() && File(image.path).exists()) {
-            applyExifToFile(File(image.path), tags)
         }
     }
 
