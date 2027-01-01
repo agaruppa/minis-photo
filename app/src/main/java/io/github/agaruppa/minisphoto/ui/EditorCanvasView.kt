@@ -47,10 +47,18 @@ data class TextOverlay(
 
 private enum class TextGesture { NONE, DRAG, RESIZE, ROTATE }
 
+/** One undo step of the annotation layer (brush strokes + text overlays). */
+private data class AnnotationSnapshot(
+    val strokes: List<BrushStroke>,
+    val overlays: List<TextOverlay>
+)
+
 private const val ROTATION_HANDLE_GAP_DP = 30f
 private const val ROTATION_SNAP_DEG = 5f
 private const val TEXT_SIZE_MIN = 0.02f
 private const val TEXT_SIZE_MAX = 0.24f
+private const val MAX_STROKE_HISTORY = 40
+private const val MIN_ERASER_RADIUS = 0.012f
 
 class EditorSession {
     val crop = RectF(0f, 0f, 1f, 1f)
@@ -96,7 +104,10 @@ class EditorCanvasView(context: Context) : View(context) {
     private var blurred: Bitmap? = null
     private val destination = RectF()
     private var activeStroke: BrushStroke? = null
-    private val redoStrokes = mutableListOf<BrushStroke>()
+    private val undoHistory = mutableListOf<AnnotationSnapshot>()
+    private val redoHistory = mutableListOf<AnnotationSnapshot>()
+    private var eraserCursor: BrushPoint? = null
+    private var eraseGesturePushed = false
     private var cropHandle = -1
     private var lastCropPoint = BrushPoint(0f, 0f)
     private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -111,12 +122,36 @@ class EditorCanvasView(context: Context) : View(context) {
     var userPanY: Float = 0f; private set
     var onZoomChanged: ((Float) -> Unit)? = null
 
-    val canUndo: Boolean get() = session.strokes.isNotEmpty()
-    val canRedo: Boolean get() = redoStrokes.isNotEmpty()
+    val canUndo: Boolean get() = undoHistory.isNotEmpty()
+    val canRedo: Boolean get() = redoHistory.isNotEmpty()
     var onHistoryChanged: ((canUndo: Boolean, canRedo: Boolean) -> Unit)? = null
 
     private fun notifyHistoryChanged() {
         onHistoryChanged?.invoke(canUndo, canRedo)
+    }
+
+    /** Snapshots the annotation layer so the next mutation can be undone. */
+    private fun pushHistory() {
+        undoHistory.add(currentSnapshot())
+        if (undoHistory.size > MAX_STROKE_HISTORY) undoHistory.removeAt(0)
+        redoHistory.clear()
+    }
+
+    private fun currentSnapshot() = AnnotationSnapshot(session.strokes.toList(), session.textOverlays.toList())
+
+    private fun restoreStrokes(snapshot: AnnotationSnapshot) {
+        session.strokes.clear()
+        session.strokes.addAll(snapshot.strokes)
+        session.textOverlays.clear()
+        session.textOverlays.addAll(snapshot.overlays)
+        if (session.textOverlays.none { it.id == selectedTextId }) {
+            selectedTextId = null
+            onTextSelected?.invoke(null)
+        }
+        rebuildComposite()
+        rebuildEffects()
+        invalidate()
+        notifyHistoryChanged()
     }
 
     private var lastMidX: Float? = null
@@ -212,7 +247,9 @@ class EditorCanvasView(context: Context) : View(context) {
 
     fun clearBitmaps() {
         session.strokes.clear()
-        redoStrokes.clear()
+        undoHistory.clear()
+        redoHistory.clear()
+        eraserCursor = null
         pixelated?.recycle(); pixelated = null
         blurred?.recycle(); blurred = null
         composite?.takeIf { it !== bitmap }?.recycle(); composite = null
@@ -263,25 +300,26 @@ class EditorCanvasView(context: Context) : View(context) {
     }
 
     fun undoStroke() {
-        if (session.strokes.isNotEmpty()) {
-            redoStrokes.add(session.strokes.removeAt(session.strokes.lastIndex))
-        }
-        rebuildComposite()
-        rebuildEffects()
-        invalidate()
-        notifyHistoryChanged()
+        if (undoHistory.isEmpty()) return
+        redoHistory.add(currentSnapshot())
+        if (redoHistory.size > MAX_STROKE_HISTORY) redoHistory.removeAt(0)
+        restoreStrokes(undoHistory.removeAt(undoHistory.lastIndex))
     }
     fun redoStroke() {
-        if (redoStrokes.isNotEmpty()) {
-            session.strokes.add(redoStrokes.removeAt(redoStrokes.lastIndex))
-        }
-        rebuildComposite()
-        rebuildEffects()
-        invalidate()
-        notifyHistoryChanged()
+        if (redoHistory.isEmpty()) return
+        undoHistory.add(currentSnapshot())
+        if (undoHistory.size > MAX_STROKE_HISTORY) undoHistory.removeAt(0)
+        restoreStrokes(redoHistory.removeAt(redoHistory.lastIndex))
     }
     fun clearStrokes() {
-        redoStrokes.clear(); redoStrokes.addAll(session.strokes.asReversed()); session.strokes.clear()
+        if (session.strokes.isEmpty() && session.textOverlays.isEmpty()) return
+        pushHistory()
+        session.strokes.clear()
+        session.textOverlays.clear()
+        if (selectedTextId != null) {
+            selectedTextId = null
+            onTextSelected?.invoke(null)
+        }
         rebuildComposite()
         rebuildEffects()
         invalidate()
@@ -340,6 +378,7 @@ class EditorCanvasView(context: Context) : View(context) {
         canvas.save(); canvas.clipRect(destination)
         activeStroke?.let { drawStroke(canvas, it) }
         drawTextOverlays(canvas)
+        eraserCursor?.let { drawEraserCursor(canvas, it) }
         canvas.restore()
 
         if (tool == EditorTool.TEXT) {
@@ -416,6 +455,35 @@ class EditorCanvasView(context: Context) : View(context) {
         }
         canvas.drawPath(path, strokePaint)
     }
+
+    private fun drawEraserCursor(canvas: Canvas, point: BrushPoint) {
+        val (vx, vy) = normToView(point)
+        val radius = eraserRadiusPx()
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f * resources.displayMetrics.density
+            color = Color.WHITE
+        }
+        val outline = Paint(ring).apply {
+            strokeWidth = 5f * resources.displayMetrics.density
+            color = Color.argb(120, 0, 0, 0)
+        }
+        canvas.drawCircle(vx, vy, radius, outline)
+        canvas.drawCircle(vx, vy, radius, ring)
+    }
+
+    private fun eraserRadiusPx(): Float =
+        brushRadius.coerceAtLeast(MIN_ERASER_RADIUS) * destination.width()
+
+    private fun normToView(point: BrushPoint): Pair<Float, Float> =
+        (destination.left + (point.x - visibleLeft()) / visibleWidth() * destination.width()) to
+            (destination.top + (point.y - visibleTop()) / visibleHeight() * destination.height())
+
+    private fun viewToNorm(vx: Float, vy: Float): BrushPoint =
+        BrushPoint(
+            visibleLeft() + (vx - destination.left) / destination.width() * visibleWidth(),
+            visibleTop() + (vy - destination.top) / destination.height() * visibleHeight()
+        )
 
     private fun textOverlayPaint(overlay: TextOverlay): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = overlay.color
@@ -731,18 +799,11 @@ class EditorCanvasView(context: Context) : View(context) {
 
     private fun handleBrushTouch(event: MotionEvent, point: BrushPoint) {
         if (erasing) {
-            if (event.action != MotionEvent.ACTION_UP) {
-                val changed = session.strokes.removeAll { stroke ->
-                    isPointNearStrokeOrShape(point, stroke, brushRadius)
-                }
-                if (changed) { redoStrokes.clear(); rebuildComposite(); rebuildEffects(); notifyHistoryChanged() }
-                invalidate()
-            }
+            handleEraseTouch(event, point)
             return
         }
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
-                redoStrokes.clear()
                 val effect = when (tool) {
                     EditorTool.PIXELATE -> BrushEffect.PIXELATE
                     EditorTool.BLUR -> BrushEffect.BLUR
@@ -758,8 +819,8 @@ class EditorCanvasView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_MOVE -> activeStroke?.points?.add(point)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> activeStroke?.let {
+                pushHistory()
                 session.strokes.add(it)
-                redoStrokes.clear()
                 notifyHistoryChanged()
             }.also {
                 activeStroke = null; rebuildComposite(); rebuildEffects()
@@ -770,18 +831,11 @@ class EditorCanvasView(context: Context) : View(context) {
 
     private fun handleShapeTouch(event: MotionEvent, point: BrushPoint) {
         if (erasing) {
-            if (event.action != MotionEvent.ACTION_UP) {
-                val changed = session.strokes.removeAll { stroke ->
-                    isPointNearStrokeOrShape(point, stroke, brushRadius)
-                }
-                if (changed) { redoStrokes.clear(); rebuildComposite(); rebuildEffects(); notifyHistoryChanged() }
-                invalidate()
-            }
+            handleEraseTouch(event, point)
             return
         }
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
-                redoStrokes.clear()
                 activeStroke = BrushStroke(
                     effect = BrushEffect.COLOR,
                     radius = brushRadius,
@@ -806,8 +860,8 @@ class EditorCanvasView(context: Context) : View(context) {
                     val p1 = stroke.points.first()
                     val p2 = stroke.points.last()
                     if (hypot(p2.x - p1.x, p2.y - p1.y) > 0.006f) {
+                        pushHistory()
                         session.strokes.add(stroke)
-                        redoStrokes.clear()
                         notifyHistoryChanged()
                     }
                 }
@@ -816,6 +870,172 @@ class EditorCanvasView(context: Context) : View(context) {
             }
         }
         invalidate()
+    }
+
+    private fun handleEraseTouch(event: MotionEvent, point: BrushPoint) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                eraseGesturePushed = false
+                eraserCursor = point
+                eraseAt(point)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                eraserCursor = point
+                eraseAt(point)
+            }
+            else -> {
+                eraserCursor = null
+                eraseGesturePushed = false
+                invalidate()
+            }
+        }
+    }
+
+    /**
+     * Erases everything under the eraser circle: freehand strokes (brush, blur, pixelate) are cut
+     * into the pieces that survive, shapes are removed as a whole when the eraser touches them.
+     */
+    private fun eraseAt(point: BrushPoint) {
+        if (session.strokes.isEmpty() && session.textOverlays.isEmpty()) {
+            invalidate()
+            return
+        }
+        val radiusPx = eraserRadiusPx()
+        val (cx, cy) = normToView(point)
+        var changed = false
+        val result = ArrayList<BrushStroke>(session.strokes.size + 2)
+        session.strokes.forEach { stroke ->
+            val pieces = eraseFromStroke(stroke, point, cx, cy, radiusPx)
+            if (pieces == null) {
+                result.add(stroke)
+            } else {
+                changed = true
+                result.addAll(pieces)
+            }
+        }
+        val removedOverlays = if (session.textOverlays.isEmpty()) emptyList()
+        else session.textOverlays.filter { overlayContainsPoint(it, cx, cy, radiusPx) }
+        if (removedOverlays.isNotEmpty()) {
+            changed = true
+            if (removedOverlays.any { it.id == selectedTextId }) {
+                selectedTextId = null
+                onTextSelected?.invoke(null)
+            }
+        }
+        if (changed) {
+            if (!eraseGesturePushed) {
+                pushHistory()
+                eraseGesturePushed = true
+            }
+            session.strokes.clear()
+            session.strokes.addAll(result)
+            if (removedOverlays.isNotEmpty()) {
+                val removedIds = removedOverlays.map { it.id }.toSet()
+                session.textOverlays.removeAll { it.id in removedIds }
+            }
+            rebuildComposite()
+            rebuildEffects()
+            notifyHistoryChanged()
+        }
+        invalidate()
+    }
+
+    /** null = the stroke is untouched by the eraser, otherwise the strokes that remain. */
+    private fun eraseFromStroke(
+        stroke: BrushStroke,
+        point: BrushPoint,
+        cx: Float,
+        cy: Float,
+        radiusPx: Float
+    ): List<BrushStroke>? {
+        if (stroke.shape != ShapeType.NONE) {
+            val threshold = radiusPx / destination.width() + stroke.radius * 0.5f
+            return if (isPointNearStrokeOrShape(point, stroke, threshold)) emptyList() else null
+        }
+        return cutStrokeByCircle(stroke, cx, cy, radiusPx + stroke.radius * destination.width() * 0.5f)
+    }
+
+    /**
+     * Splits a freehand stroke along the eraser circle. Points and segments outside the circle are
+     * kept as separate strokes, the covered part is dropped, so the eraser erases where it passes
+     * and not the whole stroke.
+     */
+    private fun cutStrokeByCircle(
+        stroke: BrushStroke,
+        cx: Float,
+        cy: Float,
+        radiusPx: Float
+    ): List<BrushStroke>? {
+        val pts = stroke.points
+        if (pts.isEmpty()) return null
+        val view = pts.map { normToView(it) }
+        val r2 = radiusPx * radiusPx
+        fun dist2(p: Pair<Float, Float>): Float {
+            val dx = p.first - cx
+            val dy = p.second - cy
+            return dx * dx + dy * dy
+        }
+        if (pts.size == 1) return if (dist2(view[0]) <= r2) emptyList() else null
+
+        var modified = false
+        val pieces = ArrayList<MutableList<BrushPoint>>()
+        var current: MutableList<BrushPoint>? = null
+        fun closePiece() {
+            current?.let { if (it.isNotEmpty()) pieces.add(it) }
+            current = null
+        }
+        for (i in 0 until pts.size - 1) {
+            val a = view[i]
+            val b = view[i + 1]
+            val inA = dist2(a) <= r2
+            val inB = dist2(b) <= r2
+            if (inA && inB) {
+                modified = true
+                closePiece()
+                continue
+            }
+            val dx = b.first - a.first
+            val dy = b.second - a.second
+            val fx = a.first - cx
+            val fy = a.second - cy
+            val qa = dx * dx + dy * dy
+            val qb = 2f * (fx * dx + fy * dy)
+            val qc = fx * fx + fy * fy - r2
+            var t0 = 0f
+            var t1 = 0f
+            var hasCross = false
+            if (qa > 1e-4f) {
+                val disc = qb * qb - 4f * qa * qc
+                if (disc >= 0f) {
+                    val sq = kotlin.math.sqrt(disc)
+                    t0 = (-qb - sq) / (2f * qa)
+                    t1 = (-qb + sq) / (2f * qa)
+                    hasCross = t1 > 0f && t0 < 1f
+                }
+            }
+            if (!inA && !inB && !hasCross) {
+                if (current == null) current = mutableListOf(pts[i])
+                current!!.add(pts[i + 1])
+                continue
+            }
+            modified = true
+            fun pointAt(t: Float): BrushPoint = viewToNorm(a.first + dx * t, a.second + dy * t)
+            if (!inA) {
+                if (current == null) current = mutableListOf(pts[i])
+                current!!.add(pointAt(t0.coerceIn(0f, 1f)))
+                closePiece()
+            } else {
+                closePiece()
+            }
+            if (!inB) {
+                current = mutableListOf(pointAt(t1.coerceIn(0f, 1f)), pts[i + 1])
+            } else {
+                closePiece()
+            }
+        }
+        closePiece()
+        if (!modified) return null
+        return pieces.filter { it.size >= 2 }.map { stroke.copy(points = it) }
     }
 
     private fun handleTextTouch(event: MotionEvent, point: BrushPoint) {
@@ -1391,7 +1611,17 @@ internal fun drawArrow(
 
 internal fun isPointNearStrokeOrShape(point: BrushPoint, stroke: BrushStroke, threshold: Float): Boolean {
     if (stroke.shape == ShapeType.NONE) {
-        return stroke.points.any { hypot(it.x - point.x, it.y - point.y) < threshold }
+        val pts = stroke.points
+        if (pts.isEmpty()) return false
+        if (pts.size == 1) return hypot(pts[0].x - point.x, pts[0].y - point.y) < threshold
+        // Distance to the drawn segments, not only to the recorded points: a fast stroke stores
+        // points far apart and the visible line between them must be erasable too.
+        for (i in 0 until pts.size - 1) {
+            if (distToSegment(point.x, point.y, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) < threshold) {
+                return true
+            }
+        }
+        return false
     }
     if (stroke.points.size < 2) return false
     val p1 = stroke.points.first()
