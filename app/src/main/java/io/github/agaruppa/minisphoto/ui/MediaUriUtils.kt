@@ -3,6 +3,7 @@
 package io.github.agaruppa.minisphoto.ui
 
 import android.content.ContentUris
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -92,6 +93,51 @@ internal fun canonicalMediaUri(item: MediaImage): Uri {
         return item.uri.buildUpon().clearQuery().build()
     }
     return item.uri.buildUpon().clearQuery().build()
+}
+
+/**
+ * Reports a failed share to the user and to logcat. Sharing must never fail silently:
+ * an empty uri list or a swallowed startActivity() exception is invisible otherwise.
+ */
+internal fun reportShareFailure(
+    context: android.content.Context,
+    message: String,
+    error: Throwable? = null
+) {
+    if (error != null) {
+        android.util.Log.e("MinisPhoto", "share failed: $message", error)
+    } else {
+        android.util.Log.w("MinisPhoto", "share failed: $message")
+    }
+    runCatching {
+        android.widget.Toast.makeText(
+            context,
+            context.getString(io.github.agaruppa.minisphoto.R.string.toast_share_failed),
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
+    }
+}
+
+/**
+ * Starts the system share chooser for an already built [target] intent and returns whether it
+ * started. A context without an activity token (application, service, preview wrapper) requires
+ * FLAG_ACTIVITY_NEW_TASK, otherwise startActivity() throws AndroidRuntimeException.
+ */
+internal fun startShareChooser(context: android.content.Context, target: Intent): Boolean {
+    val chooser = Intent.createChooser(
+        target,
+        context.getString(io.github.agaruppa.minisphoto.R.string.action_share_media)
+    )
+    if (context !is android.app.Activity) {
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    return try {
+        context.startActivity(chooser)
+        true
+    } catch (e: Exception) {
+        reportShareFailure(context, "chooser start failed: ${e.javaClass.simpleName}: ${e.message}", e)
+        false
+    }
 }
 
 internal fun getShareUri(context: android.content.Context, item: MediaImage): Uri {
@@ -284,13 +330,27 @@ internal suspend fun prepareShareUris(
                     true
                 }.getOrDefault(false)
 
-                if (stripSuccess) {
+                if (!stripSuccess) {
+                    // ExifInterface could not rewrite this container (PNG/HEIF/read-only or
+                    // damaged file). Sharing the plain copy is still better than sharing nothing:
+                    // keep the copy and report the failure in the log.
+                    android.util.Log.w(
+                        "MinisPhoto",
+                        "share: metadata strip failed for ${item.name} (${item.mimeType}), sharing unstripped copy"
+                    )
+                }
+                runCatching {
                     androidx.core.content.FileProvider.getUriForFile(
                         context,
                         "${context.packageName}.fileprovider",
                         tempFile
                     )
-                } else {
+                }.getOrElse { error ->
+                    android.util.Log.e(
+                        "MinisPhoto",
+                        "share: FileProvider uri failed for ${item.name}",
+                        error
+                    )
                     tempFile.delete()
                     null
                 }
@@ -342,13 +402,24 @@ private fun shareVideo(
         }
     }.getOrDefault(false)
 
-    return if (stripped && tempFile.length() > 0) {
+    if (!stripped && tempFile.length() > 0) {
+        android.util.Log.w(
+            "MinisPhoto",
+            "share: metadata strip failed for video ${item.name}, sharing unstripped copy"
+        )
+    }
+    if (tempFile.length() <= 0) {
+        tempFile.delete()
+        return null
+    }
+    return runCatching {
         androidx.core.content.FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
             tempFile
         )
-    } else {
+    }.getOrElse { error ->
+        android.util.Log.e("MinisPhoto", "share: FileProvider uri failed for video ${item.name}", error)
         tempFile.delete()
         null
     }

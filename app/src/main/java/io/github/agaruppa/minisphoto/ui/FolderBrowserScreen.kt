@@ -255,7 +255,13 @@ fun FolderBrowserScreen(
                                 val toShare = selectedMediaItems
                                 scope.launch {
                                     val uris = prepareShareUris(context, toShare, secureSharingMode)
-                                    if (uris.isEmpty()) return@launch
+                                    if (uris.isEmpty()) {
+                                        reportShareFailure(
+                                            context,
+                                            "no shareable uri prepared (mode=$secureSharingMode, items=${toShare.size})"
+                                        )
+                                        return@launch
+                                    }
                                     val mimeType = toShare.map { it.mimeType.ifBlank { if (it.isVideo) "video/*" else "image/*" } }
                                         .distinct()
                                         .let { types ->
@@ -278,9 +284,7 @@ fun FolderBrowserScreen(
                                         }
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
-                                    runCatching {
-                                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.action_share_media)))
-                                    }
+                                    startShareChooser(context, intent)
                                 }
                             }) {
                                 Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.action_share))

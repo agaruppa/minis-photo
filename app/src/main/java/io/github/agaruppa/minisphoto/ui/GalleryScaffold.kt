@@ -1040,11 +1040,20 @@ internal fun GalleryScaffold(
     fun shareSelection() {
         val mediaById = activeMedia.associateBy { it.id }
         val selected = selectedIds.mapNotNull { mediaById[it] }
-        if (selected.isEmpty()) return
+        if (selected.isEmpty()) {
+            reportShareFailure(
+                context,
+                "selection not found in active media (selectedIds=${selectedIds.size}, activeMedia=${activeMedia.size})"
+            )
+            return
+        }
         tabScope.launch {
             val uris = prepareShareUris(context, selected, settings.secureSharingMode)
             if (uris.isEmpty()) {
-                android.widget.Toast.makeText(context, context.getString(R.string.toast_share_failed), android.widget.Toast.LENGTH_SHORT).show()
+                reportShareFailure(
+                    context,
+                    "no shareable uri prepared (mode=${settings.secureSharingMode}, items=${selected.size})"
+                )
                 return@launch
             }
             val mimeType = selected.map { it.mimeType.ifBlank { if (it.isVideo) "video/*" else "image/*" } }
@@ -1070,7 +1079,7 @@ internal fun GalleryScaffold(
                 }
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, context.getString(R.string.action_share_media)))
+            startShareChooser(context, intent)
         }
     }
     val baseAlbums = remember(images, albumCovers) {

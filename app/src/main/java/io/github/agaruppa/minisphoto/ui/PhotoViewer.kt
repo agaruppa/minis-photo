@@ -476,7 +476,10 @@ internal fun PhotoViewer(
         coroutineScope.launch {
             val uris = prepareShareUris(context, items, secureSharingMode)
             if (uris.isEmpty()) {
-                android.widget.Toast.makeText(context, context.getString(R.string.toast_share_failed), android.widget.Toast.LENGTH_SHORT).show()
+                reportShareFailure(
+                    context,
+                    "no shareable uri prepared (mode=$secureSharingMode, items=${items.size})"
+                )
                 return@launch
             }
             val mimeType = items.map { it.mimeType.ifBlank { if (it.isVideo) "video/*" else "image/*" } }
@@ -502,7 +505,7 @@ internal fun PhotoViewer(
                 }
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, context.getString(R.string.action_share_media)))
+            startShareChooser(context, intent)
         }
     }
     val currentExif by produceState<ExifMetadata?>(
