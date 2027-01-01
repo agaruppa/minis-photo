@@ -1,15 +1,11 @@
 package io.github.agaruppa.minisphoto.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import io.github.agaruppa.minisphoto.data.AccentColor
 import io.github.agaruppa.minisphoto.data.ThemeMode
 
@@ -107,11 +103,12 @@ fun MinisPhotoTheme(
     palette: MinisPalette? = null,
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
     val isSystemDark = isSystemInDarkTheme()
-    // Палитра Minis (SPEC-IRIS §7.3) заменяет источник для ветки «Как в Minis»
-    // (AccentColor.MATERIAL_YOU): тёмность берётся из палитры лончера, amoledBlack
-    // при активной палитре не применяется. Ручные акценты и MONOCHROME — как раньше.
+    // Палитра Minis (SPEC-IRIS §7.2–7.3) — единственный источник для ветки
+    // «Тема Minis» (AccentColor.MATERIAL_YOU): цвета лончера, а без лончера —
+    // фирменный фолбэк Minis (тёмный фон #141318, акцент #D0BCFF).
+    // Цвета обоев Android (dynamic*ColorScheme) не используются вообще.
+    // Ручные акценты и MONOCHROME — как раньше.
     val minisPalette = palette?.takeIf { accentColor == AccentColor.MATERIAL_YOU }
     val isDark = if (minisPalette != null) minisPalette.isDark else when (themeMode) {
         ThemeMode.SYSTEM -> isSystemDark
@@ -119,22 +116,25 @@ fun MinisPhotoTheme(
         ThemeMode.DARK -> true
     }
 
-    val colors = if (minisPalette != null) {
-        minisPalette.toColorScheme()
-    } else if (accentColor == AccentColor.MONOCHROME) {
-        if (isDark) createMonochromeDarkPalette(amoledBlack) else createMonochromeLightPalette()
-    } else if (accentColor == AccentColor.MATERIAL_YOU && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val dynamicScheme = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        if (isDark && amoledBlack) {
-            dynamicScheme.copy(
+    val colors = if (accentColor == AccentColor.MATERIAL_YOU) {
+        // Палитра лончера (amoledBlack при ней не применяется — фон задаёт палитра)
+        // либо фолбэк Minis, к которому AMOLED-чёрный применяется.
+        val fallback = minisPalette == null
+        val scheme = (minisPalette ?: MinisPalette.fallback(isDark)).toColorScheme()
+        if (fallback && isDark && amoledBlack) {
+            scheme.copy(
                 background = Color.Black,
                 surface = Color.Black,
                 surfaceContainer = Color.Black,
                 surfaceContainerLow = Color.Black,
                 surfaceContainerLowest = Color.Black,
-                surfaceVariant = Color(0xFF141414)
+                surfaceContainerHigh = Color(0xFF161618),
+                surfaceContainerHighest = Color(0xFF201E26),
+                surfaceVariant = Color(0xFF161616)
             )
-        } else dynamicScheme
+        } else scheme
+    } else if (accentColor == AccentColor.MONOCHROME) {
+        if (isDark) createMonochromeDarkPalette(amoledBlack) else createMonochromeLightPalette()
     } else {
         val (primary, secondary, tertiary) = when (accentColor) {
             AccentColor.VIOLET -> Triple(Color(0xFF8A4AF3), Color(0xFF6C5CE7), Color(0xFFD0BCFF))

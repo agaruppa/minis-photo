@@ -18,6 +18,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <queries>
+        <!-- Android 11+ (targetSdk 35): видимость провайдера темы Minis Launcher.
+             Без <queries> contentResolver.query() скрыт фильтрацией пакетов
+             и падает с SecurityException. -->
+        <provider android:authorities="io.github.agaruppa.minislauncher.theme" />
         <intent>
             <action android:name="android.intent.action.EDIT" />
             <data android:mimeType="image/*" />
