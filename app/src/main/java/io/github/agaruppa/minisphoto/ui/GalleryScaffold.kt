@@ -999,14 +999,7 @@ internal fun GalleryScaffold(
     // The folder filter (and a tab/album/trash switch) can hide items that are still selected:
     // drop those ids so the "N selected" counter, "Select all" and the selection actions work on
     // exactly what is on screen. Range selection is unaffected - it only adds visible ids.
-    LaunchedEffect(activeMedia) {
-        if (selectedIds.isNotEmpty()) {
-            val visibleIds = activeMedia.mapTo(HashSet(activeMedia.size)) { it.id }
-            if (!visibleIds.containsAll(selectedIds)) {
-                selectedIds = selectedIds.intersect(visibleIds)
-            }
-        }
-    }
+    PruneSelectionEffect(activeMedia, selectedIds) { selectedIds = it }
     val isLockedActive = isVaultActive
     DisposableEffect(isLockedActive) {
         val window = (context as? android.app.Activity)?.window
@@ -2114,24 +2107,13 @@ internal fun GalleryScaffold(
                     onRegisterBoundsResolver = { boundsResolvers["media"] = it },
                     onRegisterScrollToMedia = { scrollToResolvers["media"] = it },
                   ) { if (selectedIds.isNotEmpty()) toggleSelection(it.id) else if (onPick != null) onPick(it) else { activeViewerSourceKey = "media"; viewerImages = displayedItems; selectedId = it.id; viewerSessionId += 1 } }
-                  else if (fileSearchQuery.isNotBlank()) EmptyState(stringResource(R.string.empty_search_files, fileSearchQuery), gridPadding)
-                  else if (photoGridImages.isEmpty() && images.isNotEmpty()) EmptyState(
-                      stringResource(
-                          if (folderFilterMode == io.github.agaruppa.minisphoto.data.FolderFilterMode.WHITELIST &&
-                              includedFolders.isEmpty()
-                          ) R.string.empty_folder_filter_no_folders
-                          else R.string.empty_folder_filter
-                      ),
-                      gridPadding
-                  )
-                  else EmptyState(
-                      stringResource(
-                          when (mediaFilter) {
-                              2 -> R.string.empty_videos
-                              else -> R.string.empty_photos
-                          }
-                      ),
-                      gridPadding
+                  else MediaFeedEmptyState(
+                      fileSearchQuery = fileSearchQuery,
+                      folderFilterHidesAll = photoGridImages.isEmpty() && images.isNotEmpty(),
+                      whitelistEmpty = folderFilterMode == io.github.agaruppa.minisphoto.data.FolderFilterMode.WHITELIST &&
+                          includedFolders.isEmpty(),
+                      mediaFilter = mediaFilter,
+                      padding = gridPadding
                   )
                 }
               }
@@ -2179,8 +2161,7 @@ internal fun GalleryScaffold(
                       onRegisterBoundsResolver = { boundsResolvers["album"] = it },
                       onRegisterScrollToMedia = { scrollToResolvers["album"] = it },
                     ) { if (selectedIds.isNotEmpty()) toggleSelection(it.id) else if (onPick != null) onPick(it) else { activeViewerSourceKey = "album"; viewerImages = displayedAlbumPhotos; selectedId = it.id; viewerSessionId += 1 } } }
-                    else if (fileSearchQuery.isNotBlank()) EmptyState(stringResource(R.string.empty_search_files, fileSearchQuery), gridPadding)
-                    else EmptyState(stringResource(R.string.empty_photos), gridPadding)
+                    else SearchOrEmptyState(fileSearchQuery, R.string.empty_photos, gridPadding)
                   } else AlbumsGrid(
                     images = images,
                     searchQuery = albumSearchQuery,
@@ -2571,8 +2552,7 @@ internal fun GalleryScaffold(
             }
             GalleryTab.FAVORITES -> {
                 if (displayedFavoritePhotos.isEmpty()) {
-                    if (fileSearchQuery.isNotBlank()) EmptyState(stringResource(R.string.empty_search_files, fileSearchQuery), padding)
-                    else EmptyState(stringResource(R.string.empty_favorites), padding)
+                    SearchOrEmptyState(fileSearchQuery, R.string.empty_favorites, padding)
                 } else PhotoGrid(
                     images = displayedFavoritePhotos,
                     padding = padding,
@@ -3082,70 +3062,22 @@ internal fun GalleryScaffold(
     }
 
     pendingDeleteAlbum?.let { album ->
-        val isPermanentDefault = settings.deleteMode == DeleteMode.PERMANENT
-        var deleteAlbumPermanently by remember(album.id) { mutableStateOf(isPermanentDefault) }
-        AlertDialog(
-            onDismissRequest = { pendingDeleteAlbum = null },
-            title = { Text(stringResource(R.string.delete_album_dialog_title, album.name)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val totalAlbumFileCount = album.images.expandPairedRaw().size
-                    Text(
-                        if (isPermanentDefault || deleteAlbumPermanently) {
-                            stringResource(R.string.delete_album_permanent_desc, totalAlbumFileCount, album.name)
-                        } else {
-                            stringResource(R.string.delete_album_trash_desc, totalAlbumFileCount, album.name)
-                        }
-                    )
-                    if (!isPermanentDefault) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { deleteAlbumPermanently = !deleteAlbumPermanently }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Checkbox(
-                                checked = deleteAlbumPermanently,
-                                onCheckedChange = { deleteAlbumPermanently = it }
-                            )
-                            Text(
-                                text = stringResource(R.string.delete_permanently_checkbox),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
+        DeleteAlbumDialog(
+            album = album,
+            isPermanentDefault = settings.deleteMode == DeleteMode.PERMANENT,
+            onDismiss = { pendingDeleteAlbum = null },
+            onConfirm = { targetAlbum, permanent ->
+                pendingDeleteAlbum = null
+                val onConfirmed = {
+                    if (selectedAlbumId == targetAlbum.id) {
+                        selectedAlbumId = null
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val targetAlbum = album
-                    val permanent = isPermanentDefault || deleteAlbumPermanently
-                    pendingDeleteAlbum = null
-                    val onConfirmed = {
-                        if (selectedAlbumId == targetAlbum.id) {
-                            selectedAlbumId = null
-                        }
-                    }
-                    val allAlbumItems = targetAlbum.images.expandPairedRaw()
-                    if (permanent) {
-                        handleDeletePermanently(allAlbumItems, onConfirmed)
-                    } else {
-                        handleTrash(allAlbumItems, onConfirmed)
-                    }
-                }) {
-                    Text(
-                        if (isPermanentDefault || deleteAlbumPermanently) stringResource(R.string.action_delete_permanently)
-                        else stringResource(R.string.action_delete_album),
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteAlbum = null }) {
-                    Text(stringResource(R.string.action_cancel))
+                val allAlbumItems = targetAlbum.images.expandPairedRaw()
+                if (permanent) {
+                    handleDeletePermanently(allAlbumItems, onConfirmed)
+                } else {
+                    handleTrash(allAlbumItems, onConfirmed)
                 }
             }
         )
@@ -3154,119 +3086,32 @@ internal fun GalleryScaffold(
     pendingDeleteItems?.let { items ->
         val isInTrash = destination == 3 && librarySection == "trash"
         val isLockedSection = isVaultActive
-        val isPermanentMode = isInTrash || isLockedSection || settings.deleteMode == DeleteMode.PERMANENT
-        val hasSilentDeleteNow = StorageAccess.hasSilentDeleteAccess(context)
-        var deletePermanently by remember(items) { mutableStateOf(isPermanentMode) }
-        var dontAskAgainThisSession by remember(items) { mutableStateOf(false) }
-        val canSkipInSession = !isInTrash && !isLockedSection &&
-            (settings.deleteMode == DeleteMode.ALWAYS_ASK || deletePermanently == isPermanentMode)
-        AlertDialog(
-            onDismissRequest = { pendingDeleteItems = null },
-            title = {
-                Text(
-                    if (isPermanentMode || deletePermanently) {
-                        stringResource(R.string.delete_permanent_dialog_title, items.size)
-                    } else if (items.size == 1) {
-                        if (items[0].isVideo) stringResource(R.string.delete_trash_video_title)
-                        else stringResource(R.string.delete_trash_photo_title)
-                    } else {
-                        stringResource(R.string.delete_multiple_trash_title, items.size)
-                    }
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (isLockedSection) stringResource(R.string.delete_vault_desc)
-                        else if (isPermanentMode || deletePermanently) stringResource(R.string.delete_permanent_desc)
-                        else if (hasSilentDeleteNow) stringResource(R.string.delete_trash_desc_silent)
-                        else stringResource(R.string.delete_trash_desc)
-                    )
-                    if (!isInTrash && !isLockedSection && settings.deleteMode != DeleteMode.PERMANENT) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    deletePermanently = !deletePermanently
-                                    if (settings.deleteMode != DeleteMode.ALWAYS_ASK && deletePermanently != isPermanentMode) {
-                                        dontAskAgainThisSession = false
-                                    }
-                                }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Checkbox(
-                                checked = deletePermanently,
-                                onCheckedChange = {
-                                    deletePermanently = it
-                                    if (settings.deleteMode != DeleteMode.ALWAYS_ASK && deletePermanently != isPermanentMode) {
-                                        dontAskAgainThisSession = false
-                                    }
-                                }
-                            )
-                            Text(
-                                text = stringResource(R.string.delete_permanently_checkbox),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
-                    if (canSkipInSession) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { dontAskAgainThisSession = !dontAskAgainThisSession }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Checkbox(
-                                checked = dontAskAgainThisSession,
-                                onCheckedChange = { dontAskAgainThisSession = it }
-                            )
-                            Text(
-                                text = stringResource(R.string.delete_dont_ask_session),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
+        DeleteItemsDialog(
+            items = items,
+            deleteMode = settings.deleteMode,
+            isInTrash = isInTrash,
+            isLockedSection = isLockedSection,
+            silentDeleteNow = StorageAccess.hasSilentDeleteAccess(context),
+            onDismiss = { pendingDeleteItems = null },
+            onConfirm = { finalPermanent, skipInSession ->
+                pendingDeleteItems = null
+                clearSelection()
+                if (skipInSession) {
+                    DeleteSessionState.skipDeleteConfirm = true
+                    if (settings.deleteMode == DeleteMode.ALWAYS_ASK) {
+                        DeleteSessionState.sessionPermanentChoice = finalPermanent
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val toDelete = items
-                    pendingDeleteItems = null
-                    clearSelection()
-                    val finalPermanent = isPermanentMode || deletePermanently
-                    if (canSkipInSession && dontAskAgainThisSession) {
-                        DeleteSessionState.skipDeleteConfirm = true
-                        if (settings.deleteMode == DeleteMode.ALWAYS_ASK) {
-                            DeleteSessionState.sessionPermanentChoice = finalPermanent
-                        }
+                if (isLockedSection) {
+                    onDeleteFromLocked(items) {
+                        onTrashFeedbackChange(TrashFeedback(TrashFeedbackType.PERMANENTLY_DELETED, items.size))
                     }
-                    if (isLockedSection) {
-                        onDeleteFromLocked(toDelete) {
-                            onTrashFeedbackChange(TrashFeedback(TrashFeedbackType.PERMANENTLY_DELETED, toDelete.size))
-                        }
-                    } else if (isInTrash || finalPermanent) {
-                        handleDeletePermanently(toDelete)
-                    } else {
-                        handleTrash(toDelete)
-                    }
-                }) {
-                    Text(
-                        if (isPermanentMode || deletePermanently) stringResource(R.string.action_delete_permanently)
-                        else stringResource(R.string.action_delete),
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    )
+                } else if (isInTrash || finalPermanent) {
+                    handleDeletePermanently(items)
+                } else {
+                    handleTrash(items)
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteItems = null }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
+            }
         )
     }
 
@@ -3302,30 +3147,11 @@ internal fun GalleryScaffold(
     }
 
     renameTarget?.let { item ->
-        RenameFileDialog(
-            currentName = item.name,
+        RenameTargetDialog(
+            item = item,
+            images = images,
             onDismiss = { renameTarget = null },
-            onConfirm = { newName ->
-                // The repository refuses a taken name; tell the user why instead of a generic failure.
-                val targetDir = item.path.substringBeforeLast('/', "")
-                val nameTaken = targetDir.isNotEmpty() && images.any { other ->
-                    other.id != item.id && other.name == newName &&
-                        other.path.substringBeforeLast('/', "") == targetDir
-                }
-                if (nameTaken) {
-                    Toast.makeText(context, R.string.toast_rename_name_taken, Toast.LENGTH_SHORT).show()
-                } else {
-                    onRenameMedia(item, newName) { updated ->
-                        if (updated != null) {
-                            Toast.makeText(context, context.getString(R.string.toast_rename_success, updated.name), Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, R.string.toast_rename_failed, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    renameTarget = null
-                }
-            },
-            hint = if (item.pairedRaw != null) stringResource(R.string.rename_file_paired_hint) else null
+            onRenameMedia = onRenameMedia
         )
     }
 
@@ -4197,6 +4023,281 @@ private fun EmptyState(message: String, padding: PaddingValues) {
     Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
         Text(message, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/**
+ * Drops selected ids that are no longer on screen (folder filter, tab/album/trash switch) so the
+ * "N selected" counter, "Select all" and the selection actions work on exactly what is visible.
+ * Range selection is unaffected: it only ever adds visible ids. Extracted from the screen
+ * composable, which is at the JVM 64 KB method limit.
+ */
+@Composable
+private fun PruneSelectionEffect(
+    activeMedia: List<MediaImage>,
+    selectedIds: Set<Long>,
+    onSelectedIdsChange: (Set<Long>) -> Unit,
+) {
+    LaunchedEffect(activeMedia) {
+        if (selectedIds.isNotEmpty()) {
+            val visibleIds = activeMedia.mapTo(HashSet(activeMedia.size)) { it.id }
+            if (!visibleIds.containsAll(selectedIds)) {
+                onSelectedIdsChange(selectedIds.intersect(visibleIds))
+            }
+        }
+    }
+}
+
+/** "Nothing found" for the search query, otherwise the feed's own empty message. */
+@Composable
+private fun SearchOrEmptyState(fileSearchQuery: String, emptyMessage: Int, padding: PaddingValues) {
+    if (fileSearchQuery.isNotBlank()) EmptyState(stringResource(R.string.empty_search_files, fileSearchQuery), padding)
+    else EmptyState(stringResource(emptyMessage), padding)
+}
+
+/**
+ * Confirmation dialog for deleting the selected items (trash or permanently). Extracted from the
+ * screen composable unchanged in behaviour: the screen sits right at the JVM 64 KB method limit.
+ */
+@Composable
+private fun DeleteItemsDialog(
+    items: List<MediaImage>,
+    deleteMode: DeleteMode,
+    isInTrash: Boolean,
+    isLockedSection: Boolean,
+    silentDeleteNow: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (permanent: Boolean, skipInSession: Boolean) -> Unit,
+) {
+    val isPermanentMode = isInTrash || isLockedSection || deleteMode == DeleteMode.PERMANENT
+    var deletePermanently by remember(items) { mutableStateOf(isPermanentMode) }
+    var dontAskAgainThisSession by remember(items) { mutableStateOf(false) }
+    val canSkipInSession = !isInTrash && !isLockedSection &&
+        (deleteMode == DeleteMode.ALWAYS_ASK || deletePermanently == isPermanentMode)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                if (isPermanentMode || deletePermanently) {
+                    stringResource(R.string.delete_permanent_dialog_title, items.size)
+                } else if (items.size == 1) {
+                    if (items[0].isVideo) stringResource(R.string.delete_trash_video_title)
+                    else stringResource(R.string.delete_trash_photo_title)
+                } else {
+                    stringResource(R.string.delete_multiple_trash_title, items.size)
+                }
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (isLockedSection) stringResource(R.string.delete_vault_desc)
+                    else if (isPermanentMode || deletePermanently) stringResource(R.string.delete_permanent_desc)
+                    else if (silentDeleteNow) stringResource(R.string.delete_trash_desc_silent)
+                    else stringResource(R.string.delete_trash_desc)
+                )
+                if (!isInTrash && !isLockedSection && deleteMode != DeleteMode.PERMANENT) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                deletePermanently = !deletePermanently
+                                if (deleteMode != DeleteMode.ALWAYS_ASK && deletePermanently != isPermanentMode) {
+                                    dontAskAgainThisSession = false
+                                }
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Checkbox(
+                            checked = deletePermanently,
+                            onCheckedChange = {
+                                deletePermanently = it
+                                if (deleteMode != DeleteMode.ALWAYS_ASK && deletePermanently != isPermanentMode) {
+                                    dontAskAgainThisSession = false
+                                }
+                            }
+                        )
+                        Text(
+                            text = stringResource(R.string.delete_permanently_checkbox),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+                if (canSkipInSession) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { dontAskAgainThisSession = !dontAskAgainThisSession }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Checkbox(
+                            checked = dontAskAgainThisSession,
+                            onCheckedChange = { dontAskAgainThisSession = it }
+                        )
+                        Text(
+                            text = stringResource(R.string.delete_dont_ask_session),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onConfirm(isPermanentMode || deletePermanently, canSkipInSession && dontAskAgainThisSession)
+            }) {
+                Text(
+                    if (isPermanentMode || deletePermanently) stringResource(R.string.action_delete_permanently)
+                    else stringResource(R.string.action_delete),
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
+/**
+ * Confirmation dialog for deleting a whole album. Extracted from the screen composable verbatim:
+ * the screen was already at the JVM 64 KB method limit.
+ */
+@Composable
+private fun DeleteAlbumDialog(
+    album: MediaAlbum,
+    isPermanentDefault: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (MediaAlbum, Boolean) -> Unit,
+) {
+    var deleteAlbumPermanently by remember(album.id) { mutableStateOf(isPermanentDefault) }
+    val permanent = isPermanentDefault || deleteAlbumPermanently
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_album_dialog_title, album.name)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val totalAlbumFileCount = album.images.expandPairedRaw().size
+                Text(
+                    if (permanent) {
+                        stringResource(R.string.delete_album_permanent_desc, totalAlbumFileCount, album.name)
+                    } else {
+                        stringResource(R.string.delete_album_trash_desc, totalAlbumFileCount, album.name)
+                    }
+                )
+                if (!isPermanentDefault) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { deleteAlbumPermanently = !deleteAlbumPermanently }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Checkbox(
+                            checked = deleteAlbumPermanently,
+                            onCheckedChange = { deleteAlbumPermanently = it }
+                        )
+                        Text(
+                            text = stringResource(R.string.delete_permanently_checkbox),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(album, permanent) }) {
+                Text(
+                    if (permanent) stringResource(R.string.action_delete_permanently)
+                    else stringResource(R.string.action_delete_album),
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
+/**
+ * Rename dialog for one media item. A name that is already taken in the same folder is reported
+ * right away (the repository refuses such a rename instead of silently adding " (1)"); the dialog
+ * closes either way. Extracted from the screen composable (JVM 64 KB method limit).
+ */
+@Composable
+private fun RenameTargetDialog(
+    item: MediaImage,
+    images: List<MediaImage>,
+    onDismiss: () -> Unit,
+    onRenameMedia: (MediaImage, String, (MediaImage?) -> Unit) -> Unit,
+) {
+    val context = LocalContext.current
+    RenameFileDialog(
+        currentName = item.name,
+        onDismiss = onDismiss,
+        onConfirm = { newName ->
+            val targetDir = item.path.substringBeforeLast('/', "")
+            val nameTaken = targetDir.isNotEmpty() && images.any { other ->
+                other.id != item.id && other.name == newName &&
+                    other.path.substringBeforeLast('/', "") == targetDir
+            }
+            onDismiss()
+            if (nameTaken) {
+                Toast.makeText(context, R.string.toast_rename_name_taken, Toast.LENGTH_SHORT).show()
+            } else {
+                onRenameMedia(item, newName) { updated ->
+                    if (updated != null) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.toast_rename_success, updated.name),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        Toast.makeText(context, R.string.toast_rename_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        },
+        hint = if (item.pairedRaw != null) stringResource(R.string.rename_file_paired_hint) else null
+    )
+}
+
+/** Empty states of the "Photos" feed: search with no hits, everything hidden by the folder filter. */
+@Composable
+private fun MediaFeedEmptyState(
+    fileSearchQuery: String,
+    folderFilterHidesAll: Boolean,
+    whitelistEmpty: Boolean,
+    mediaFilter: Int,
+    padding: PaddingValues,
+) {
+    if (fileSearchQuery.isNotBlank()) EmptyState(stringResource(R.string.empty_search_files, fileSearchQuery), padding)
+    else if (folderFilterHidesAll) EmptyState(
+        stringResource(
+            if (whitelistEmpty) R.string.empty_folder_filter_no_folders else R.string.empty_folder_filter
+        ),
+        padding
+    )
+    else EmptyState(
+        stringResource(
+            when (mediaFilter) {
+                2 -> R.string.empty_videos
+                else -> R.string.empty_photos
+            }
+        ),
+        padding
+    )
 }
 
 internal fun selectionActionIcon(
