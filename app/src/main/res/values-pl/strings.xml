@@ -712,6 +712,8 @@
     <string name="rename_file_hint">Nazwa pliku</string>
     <string name="toast_rename_success">Zmieniono nazwę na %1$s</string>
     <string name="toast_rename_failed">Nie można zmienić nazwy pliku</string>
+    <string name="rename_file_invalid">Nazwa pliku nie może zawierać / \\ : ani być . lub ..</string>
+    <string name="rename_file_paired_hint">Powiązany plik RAW zachowa swoją nazwę</string>
     <string name="action_repeat">Powtórz</string>
     <string name="rescan_media_title">Skanuj ponownie multimedia</string>
     <string name="rescan_media_subtitle">Skanuj pamięć i kartę SD w poszukiwaniu brakujących zdjęć</string>
@@ -1176,6 +1178,9 @@
     <string name="folder_delete_confirm_desc">Trwale usunąć %1$d wybranych elementów z pamięci? Tej operacji nie można cofnąć.</string>
     <string name="toast_folder_deleted_count">Usunięto elementy: %1$d</string>
     <string name="toast_folder_delete_failed">Nie udało się usunąć niektórych wybranych elementów</string>
+    <string name="toast_folder_moved_count">Przeniesiono elementy: %1$d</string>
+    <string name="toast_folder_copied_count">Skopiowano elementy: %1$d</string>
+    <string name="toast_folder_op_failed">Nie udało się wykonać operacji</string>
     <string name="toast_edited_saved_vault">Zapisano kopię w Zablokowanych</string>
     <string name="toast_edited_overwritten_vault">Zaktualizowano w Zablokowanych</string>
     <string name="editor_vault_save_hint">Zapisano prywatnie w Zablokowanych</string>

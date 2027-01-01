@@ -706,6 +706,8 @@
     <string name="rename_file_hint">Dateiname</string>
     <string name="toast_rename_success">Umbenannt in %1$s</string>
     <string name="toast_rename_failed">Datei konnte nicht umbenannt werden</string>
+    <string name="rename_file_invalid">Ein Dateiname darf kein / \\ : enthalten und nicht . oder .. sein</string>
+    <string name="rename_file_paired_hint">Die zugehörige RAW-Datei behält ihren Namen</string>
     <string name="action_repeat">Wiederholen</string>
     <string name="rescan_media_title">Medien neu scannen</string>
     <string name="rescan_media_subtitle">Speicher &amp; SD-Karte nach fehlenden Fotos durchsuchen</string>
@@ -1139,6 +1141,9 @@
     <string name="folder_delete_confirm_desc">%1$d ausgewählte Elemente endgültig aus dem Speicher löschen? Dies kann nicht rückgängig gemacht werden.</string>
     <string name="toast_folder_deleted_count">%1$d Element(e) gelöscht</string>
     <string name="toast_folder_delete_failed">Einige ausgewählte Elemente konnten nicht gelöscht werden</string>
+    <string name="toast_folder_moved_count">%1$d Elemente verschoben</string>
+    <string name="toast_folder_copied_count">%1$d Elemente kopiert</string>
+    <string name="toast_folder_op_failed">Vorgang konnte nicht abgeschlossen werden</string>
     <string name="toast_edited_saved_vault">Kopie im gesperrten Ordner gespeichert</string>
     <string name="toast_edited_overwritten_vault">Im gesperrten Ordner aktualisiert</string>
     <string name="editor_vault_save_hint">Privat im gesperrten Ordner gespeichert</string>

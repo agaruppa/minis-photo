@@ -637,6 +637,8 @@
     <string name="rename_file_hint">文件名</string>
     <string name="toast_rename_success">已重命名为 %1$s</string>
     <string name="toast_rename_failed">无法重命名文件</string>
+    <string name="rename_file_invalid">文件名不能包含 / \\ :，也不能是 . 或 ..</string>
+    <string name="rename_file_paired_hint">配对的 RAW 文件将保留原名</string>
     <string name="action_repeat">重复播放</string>
     <string name="rescan_media_title">重新扫描媒体</string>
     <string name="rescan_media_subtitle">扫描存储与 SD 卡中的缺失照片</string>
@@ -1143,6 +1145,9 @@
     <string name="folder_delete_confirm_desc">要从存储中永久删除所选的 %1$d 个项目吗？此操作无法撤销。</string>
     <string name="toast_folder_deleted_count">已删除 %1$d 个项目</string>
     <string name="toast_folder_delete_failed">无法删除部分所选项目</string>
+    <string name="toast_folder_moved_count">已移动 %1$d 个项目</string>
+    <string name="toast_folder_copied_count">已复制 %1$d 个项目</string>
+    <string name="toast_folder_op_failed">无法完成操作</string>
     <string name="toast_edited_saved_vault">已在私密相册中保存副本</string>
     <string name="toast_edited_overwritten_vault">已在私密相册中更新</string>
     <string name="editor_vault_save_hint">已私密保存在私密相册中</string>

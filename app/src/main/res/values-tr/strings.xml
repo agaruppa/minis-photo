@@ -706,6 +706,8 @@
     <string name="rename_file_hint">Dosya adı</string>
     <string name="toast_rename_success">%1$s olarak yeniden adlandırıldı</string>
     <string name="toast_rename_failed">Dosya yeniden adlandırılamadı</string>
+    <string name="rename_file_invalid">Dosya adı / \\ : içeremez veya . ya da .. olamaz</string>
+    <string name="rename_file_paired_hint">Eşleşen RAW dosyası adını koruyacak</string>
     <string name="action_repeat">Tekrarla</string>
     <string name="rescan_media_title">Medyayı yeniden tara</string>
     <string name="rescan_media_subtitle">Eksik fotoğraflar için depolamayı ve SD kartı tara</string>
@@ -1139,6 +1141,9 @@
     <string name="folder_delete_confirm_desc">Seçilen %1$d öğe depolamadan kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</string>
     <string name="toast_folder_deleted_count">%1$d öğe silindi</string>
     <string name="toast_folder_delete_failed">Seçilen bazı öğeler silinemedi</string>
+    <string name="toast_folder_moved_count">%1$d öğe taşındı</string>
+    <string name="toast_folder_copied_count">%1$d öğe kopyalandı</string>
+    <string name="toast_folder_op_failed">İşlem tamamlanamadı</string>
     <string name="toast_edited_saved_vault">Kopya Kilitli Klasöre kaydedildi</string>
     <string name="toast_edited_overwritten_vault">Kilitli Klasörde güncellendi</string>
     <string name="editor_vault_save_hint">Kilitli Klasör içinde özel olarak kaydedildi</string>

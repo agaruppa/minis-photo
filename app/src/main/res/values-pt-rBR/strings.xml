@@ -668,6 +668,8 @@
     <string name="rename_file_hint">Nome do arquivo</string>
     <string name="toast_rename_success">Renomeado para %1$s</string>
     <string name="toast_rename_failed">Não foi possível renomear o arquivo</string>
+    <string name="rename_file_invalid">Um nome de arquivo não pode conter / \\ : nem ser . ou ..</string>
+    <string name="rename_file_paired_hint">O arquivo RAW associado manterá o nome</string>
     <string name="action_repeat">Repetir</string>
     <string name="rescan_media_title">Reescanear mídia</string>
     <string name="rescan_media_subtitle">Verifique o armazenamento e o cartão SD em busca de fotos ausentes</string>
@@ -1162,6 +1164,9 @@
     <string name="folder_delete_confirm_desc">Excluir permanentemente %1$d item(ns) selecionado(s) do armazenamento? Não pode ser desfeito.</string>
     <string name="toast_folder_deleted_count">%1$d item(ns) excluído(s)</string>
     <string name="toast_folder_delete_failed">Não foi possível excluir alguns itens selecionados</string>
+    <string name="toast_folder_moved_count">%1$d itens movidos</string>
+    <string name="toast_folder_copied_count">%1$d itens copiados</string>
+    <string name="toast_folder_op_failed">Não foi possível concluir a operação</string>
     <string name="toast_edited_saved_vault">Cópia salva na pasta bloqueada</string>
     <string name="toast_edited_overwritten_vault">Atualizado na pasta bloqueada</string>
     <string name="editor_vault_save_hint">Salvo em particular dentro da pasta bloqueada</string>

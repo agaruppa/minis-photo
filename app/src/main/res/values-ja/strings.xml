@@ -706,6 +706,8 @@
     <string name="rename_file_hint">ファイル名</string>
     <string name="toast_rename_success">%1$s に名前を変更しました</string>
     <string name="toast_rename_failed">ファイル名を変更できませんでした</string>
+    <string name="rename_file_invalid">ファイル名に / \\ : は使用できず、. や .. にもできません</string>
+    <string name="rename_file_paired_hint">ペアの RAW ファイルは名前を保持します</string>
     <string name="action_repeat">繰り返し</string>
     <string name="rescan_media_title">メディアを再スキャン</string>
     <string name="rescan_media_subtitle">ストレージと SD カードをスキャンして見つからない写真を検索</string>
@@ -1139,6 +1141,9 @@
     <string name="folder_delete_confirm_desc">選択した %1$d 件をストレージから完全に削除しますか？この操作は元に戻せません。</string>
     <string name="toast_folder_deleted_count">%1$d 件を削除しました</string>
     <string name="toast_folder_delete_failed">選択した一部の項目を削除できませんでした</string>
+    <string name="toast_folder_moved_count">%1$d 件を移動しました</string>
+    <string name="toast_folder_copied_count">%1$d 件をコピーしました</string>
+    <string name="toast_folder_op_failed">操作を完了できませんでした</string>
     <string name="toast_edited_saved_vault">ロックされたフォルダにコピーを保存しました</string>
     <string name="toast_edited_overwritten_vault">ロックされたフォルダ内で更新しました</string>
     <string name="editor_vault_save_hint">ロックされたフォルダ内に非公開で保存しました</string>

@@ -683,6 +683,8 @@
     <string name="rename_file_hint">اسم الملف</string>
     <string name="toast_rename_success">تمت إعادة التسمية إلى %1$s</string>
     <string name="toast_rename_failed">تعذرت إعادة تسمية الملف</string>
+    <string name="rename_file_invalid">لا يمكن أن يحتوي اسم الملف على / \\ : أو أن يكون . أو ..</string>
+    <string name="rename_file_paired_hint">سيحتفظ ملف RAW المرتبط باسمه</string>
     <string name="edit_video_with_external_title">تعديل الفيديو باستخدام…</string>
 
     <!-- Editor Redesign Categories & Navigation -->
@@ -1159,6 +1161,9 @@
     <string name="folder_delete_confirm_desc">حذف %1$d عنصرًا محددًا من التخزين نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.</string>
     <string name="toast_folder_deleted_count">تم حذف %1$d عنصر</string>
     <string name="toast_folder_delete_failed">تعذر حذف بعض العناصر المحددة</string>
+    <string name="toast_folder_moved_count">تم نقل %1$d من العناصر</string>
+    <string name="toast_folder_copied_count">تم نسخ %1$d من العناصر</string>
+    <string name="toast_folder_op_failed">تعذر إكمال العملية</string>
     <string name="toast_edited_saved_vault">حُفظت نسخة في المجلد المقفل</string>
     <string name="toast_edited_overwritten_vault">تم التحديث في المجلد المقفل</string>
     <string name="editor_vault_save_hint">حُفظ بشكل خاص داخل المجلد المقفل</string>

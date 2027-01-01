@@ -634,6 +634,8 @@
     <string name="rename_file_hint">Nom du fichier</string>
     <string name="toast_rename_success">Renommé en %1$s</string>
     <string name="toast_rename_failed">Impossible de renommer le fichier</string>
+    <string name="rename_file_invalid">Un nom de fichier ne peut pas contenir / \\ : ni être . ou ..</string>
+    <string name="rename_file_paired_hint">Le fichier RAW associé gardera son nom</string>
     <string name="edit_video_with_external_title">Modifier la vidéo avec…</string>
     <string name="rescan_media_title">Réanalyser les médias</string>
     <string name="rescan_media_subtitle">Analyser le stockage et la carte SD pour trouver les photos manquantes</string>
@@ -1154,6 +1156,9 @@
     <string name="folder_delete_confirm_desc">Supprimer définitivement %1$d élément(s) sélectionné(s) du stockage ? Cette action est irréversible.</string>
     <string name="toast_folder_deleted_count">%1$d élément(s) supprimé(s)</string>
     <string name="toast_folder_delete_failed">Impossible de supprimer certains éléments sélectionnés</string>
+    <string name="toast_folder_moved_count">%1$d éléments déplacés</string>
+    <string name="toast_folder_copied_count">%1$d éléments copiés</string>
+    <string name="toast_folder_op_failed">Impossible de terminer l\'opération</string>
     <string name="toast_edited_saved_vault">Copie enregistrée dans le dossier verrouillé</string>
     <string name="toast_edited_overwritten_vault">Mis à jour dans le dossier verrouillé</string>
     <string name="editor_vault_save_hint">Enregistré en privé dans le dossier verrouillé</string>
