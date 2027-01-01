@@ -765,25 +765,31 @@ class EditorCanvasView(context: Context) : View(context) {
                     twoFingerStartOverlayY = selectedTextForTwoFinger.y
                     twoFingerStartMidPoint = midPoint
                 } else {
-                    if (!textGesturePushed) {
-                        pushHistory()
-                        textGesturePushed = true
-                    }
                     val scaleRatio = span / twoFingerStartSpan.coerceAtLeast(1f)
-                    selectedTextForTwoFinger.textSizeRatio =
-                        (twoFingerStartSize * scaleRatio).coerceIn(TEXT_SIZE_MIN, TEXT_SIZE_MAX)
+                    val newSize = (twoFingerStartSize * scaleRatio).coerceIn(TEXT_SIZE_MIN, TEXT_SIZE_MAX)
                     var newAngle = normalizeAngle(twoFingerStartRotation + (angle - twoFingerStartAngle))
                     val snapped = (newAngle / 90f).roundToInt() * 90f
                     if (kotlin.math.abs(newAngle - snapped) <= ROTATION_SNAP_DEG) {
                         newAngle = normalizeAngle(snapped)
                     }
-                    selectedTextForTwoFinger.rotationDeg = newAngle
-                    selectedTextForTwoFinger.x =
-                        (twoFingerStartOverlayX + (midPoint.x - twoFingerStartMidPoint.x)).coerceIn(0.02f, 0.98f)
-                    selectedTextForTwoFinger.y =
-                        (twoFingerStartOverlayY + (midPoint.y - twoFingerStartMidPoint.y)).coerceIn(0.02f, 0.98f)
-                    invalidate()
-                    onTextTransformed?.invoke(selectedTextForTwoFinger)
+                    val newX = (twoFingerStartOverlayX + (midPoint.x - twoFingerStartMidPoint.x)).coerceIn(0.02f, 0.98f)
+                    val newY = (twoFingerStartOverlayY + (midPoint.y - twoFingerStartMidPoint.y)).coerceIn(0.02f, 0.98f)
+                    if (newSize != selectedTextForTwoFinger.textSizeRatio ||
+                        newAngle != selectedTextForTwoFinger.rotationDeg ||
+                        newX != selectedTextForTwoFinger.x || newY != selectedTextForTwoFinger.y
+                    ) {
+                        if (!textGesturePushed) {
+                            // One undo step for the whole pinch/rotate gesture.
+                            pushHistory()
+                            textGesturePushed = true
+                        }
+                        selectedTextForTwoFinger.textSizeRatio = newSize
+                        selectedTextForTwoFinger.rotationDeg = newAngle
+                        selectedTextForTwoFinger.x = newX
+                        selectedTextForTwoFinger.y = newY
+                        invalidate()
+                        onTextTransformed?.invoke(selectedTextForTwoFinger)
+                    }
                 }
                 isTwoFingerGesture = true
                 return true
@@ -1151,21 +1157,19 @@ class EditorCanvasView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_MOVE -> {
                 val overlay = draggedTextOverlay ?: session.textOverlays.find { it.id == selectedTextId } ?: return
-                if (textGesture == TextGesture.NONE) return
-                if (!textGesturePushed) {
-                    // One undo step per gesture, taken right before the first mutation.
-                    pushHistory()
-                    textGesturePushed = true
-                }
+                var newX = overlay.x
+                var newY = overlay.y
+                var newSize = overlay.textSizeRatio
+                var newRotation = overlay.rotationDeg
                 when (textGesture) {
                     TextGesture.DRAG -> {
-                        overlay.x = (point.x + textDragOffsetX).coerceIn(0.02f, 0.98f)
-                        overlay.y = (point.y + textDragOffsetY).coerceIn(0.02f, 0.98f)
+                        newX = (point.x + textDragOffsetX).coerceIn(0.02f, 0.98f)
+                        newY = (point.y + textDragOffsetY).coerceIn(0.02f, 0.98f)
                     }
                     TextGesture.RESIZE -> {
                         val center = overlayCenterView(overlay)
                         val dist = hypot(viewX - center.first, viewY - center.second)
-                        overlay.textSizeRatio = (resizeStartSize * (dist / resizeStartDist))
+                        newSize = (resizeStartSize * (dist / resizeStartDist))
                             .coerceIn(TEXT_SIZE_MIN, TEXT_SIZE_MAX)
                     }
                     TextGesture.ROTATE -> {
@@ -1176,10 +1180,22 @@ class EditorCanvasView(context: Context) : View(context) {
                         var angle = normalizeAngle(pointerAngle + rotateOffsetDeg)
                         val snapped = (angle / 90f).roundToInt() * 90f
                         if (kotlin.math.abs(angle - snapped) <= ROTATION_SNAP_DEG) angle = normalizeAngle(snapped)
-                        overlay.rotationDeg = angle
+                        newRotation = angle
                     }
                     TextGesture.NONE -> return
                 }
+                // A wobble that changes nothing must not leave an empty undo step behind.
+                if (newX == overlay.x && newY == overlay.y &&
+                    newSize == overlay.textSizeRatio && newRotation == overlay.rotationDeg) return
+                if (!textGesturePushed) {
+                    // One undo step per gesture, taken right before the first real mutation.
+                    pushHistory()
+                    textGesturePushed = true
+                }
+                overlay.x = newX
+                overlay.y = newY
+                overlay.textSizeRatio = newSize
+                overlay.rotationDeg = newRotation
                 invalidate()
                 onTextTransformed?.invoke(overlay)
             }
