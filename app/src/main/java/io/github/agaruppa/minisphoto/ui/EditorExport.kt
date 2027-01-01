@@ -20,6 +20,7 @@ import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import io.github.agaruppa.minisphoto.data.LibraryPreferences
 import io.github.agaruppa.minisphoto.data.MediaImage
+import io.github.agaruppa.minisphoto.data.StorageAccess
 import io.github.agaruppa.minisphoto.data.isRaw
 import io.github.agaruppa.minisphoto.data.isSvg
 import io.github.agaruppa.minisphoto.decoder.ExifOrientationHelper
@@ -188,6 +189,38 @@ private fun applyExifToFile(file: File, tags: Map<String, String>) {
         val exif = ExifInterface(file)
         applyExifTags(exif, tags)
         exif.saveAttributes()
+    }
+}
+
+/** True when the file lives on the primary shared volume (/storage/emulated/<user>), not on an SD card. */
+private fun isOnPrimaryStorage(file: File): Boolean {
+    val primaryRoot = runCatching { android.os.Environment.getExternalStorageDirectory().absolutePath }.getOrNull()
+        ?: return false
+    val path = file.absolutePath
+    return path == primaryRoot || path.startsWith("$primaryRoot/")
+}
+
+/**
+ * Atomic in-place overwrite: bytes go to a hidden sibling temp file, EXIF is applied there, then
+ * the temp file is moved over the original. A failure at any step leaves the original untouched.
+ * Returns false when the swap did not happen (the caller then falls back to the MediaStore URI).
+ */
+private fun writeViaTempFile(targetFile: File, bytes: ByteArray, tags: Map<String, String>): Boolean {
+    val parent = targetFile.absoluteFile.parentFile ?: return false
+    val tempFile = File(parent, ".${targetFile.name}.minisphoto_tmp")
+    return runCatching {
+        tempFile.writeBytes(bytes)
+        applyExifToFile(tempFile, tags)
+        java.nio.file.Files.move(
+            tempFile.toPath(),
+            targetFile.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING
+        )
+        true
+    }.getOrElse { error ->
+        android.util.Log.w("MinisPhoto", "editor: direct overwrite of ${targetFile.name} failed", error)
+        runCatching { tempFile.delete() }
+        false
     }
 }
 
@@ -518,28 +551,16 @@ internal suspend fun performOverwriteWrite(
     } else {
         val targetUri = canonicalMediaUri(context, image)
         val targetFile = image.path.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.exists() }
-        if (targetFile != null) {
-            // Same staging as the file branch: opening the MediaStore URI for writing truncates
-            // the original immediately, so write a sibling temp file and swap it in atomically.
-            val parent = targetFile.absoluteFile.parentFile ?: return@withContext false
-            val tempFile = File(parent, ".${targetFile.name}.minisphoto_tmp")
-            val written = runCatching {
-                tempFile.writeBytes(bytes)
-                applyExifToFile(tempFile, tags)
-                java.nio.file.Files.move(
-                    tempFile.toPath(),
-                    targetFile.toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
-                )
-                true
-            }.getOrElse {
-                runCatching { tempFile.delete() }
-                false
-            }
-            if (!written) return@withContext false
+        // Atomic swap through a sibling temp file needs direct filesystem access to the primary
+        // volume (MANAGE_EXTERNAL_STORAGE / WRITE_EXTERNAL_STORAGE); MANAGE does not cover an SD
+        // card. Everywhere else the only writable target is the MediaStore URI, and that path must
+        // keep throwing SecurityException: EditorScreen catches it, asks for
+        // MediaStore.createWriteRequest consent and retries. The retry arrives here again with the
+        // same hasWriteAccess answer (consent is per item, not a storage permission), so it takes
+        // the URI branch again and this time openOutputStream succeeds.
+        if (targetFile != null && isOnPrimaryStorage(targetFile) && StorageAccess.hasWriteAccess(context)) {
+            if (!writeViaTempFile(targetFile, bytes, tags)) return@withContext false
         } else {
-            // No real path behind the row (pure MediaStore access): the only writable target is
-            // the URI itself, so the write stays non-atomic.
             val written = context.contentResolver.openOutputStream(targetUri)?.use { out ->
                 out.write(bytes)
                 true
