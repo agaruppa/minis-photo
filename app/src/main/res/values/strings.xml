@@ -716,6 +716,7 @@
     <string name="rename_file_hint">File name</string>
     <string name="toast_rename_success">Renamed to %1$s</string>
     <string name="toast_rename_failed">Could not rename file</string>
+    <string name="toast_rename_name_taken">A file with this name already exists</string>
     <string name="rename_file_invalid">A file name can\'t contain / \\ : or be . or ..</string>
     <string name="rename_file_paired_hint">The paired RAW file will keep its name</string>
     <string name="action_repeat">Repeat</string>
@@ -1124,9 +1125,10 @@
     <string name="folder_filter_mode_blacklist">Exclude</string>
     <string name="folder_filter_mode_whitelist">Include only</string>
     <string name="folder_filter_blacklist_hint">Media in these folders and their subfolders is hidden from the gallery.</string>
-    <string name="folder_filter_whitelist_hint">Only media in these folders and their subfolders is shown. While empty, all folders are shown.</string>
+    <string name="folder_filter_whitelist_hint">Only media in these folders and their subfolders is shown. While the list is empty, the gallery shows no photos.</string>
     <string name="empty_folder_filter">Folder filter hides all photos. Change it in Folder filter settings</string>
-    <string name="no_whitelisted_folders">No whitelisted folders yet — all folders are currently shown.</string>
+    <string name="empty_folder_filter_no_folders">Whitelist is empty — add a folder in Folder filter settings</string>
+    <string name="no_whitelisted_folders">No whitelisted folders yet — the gallery shows no photos until you add one.</string>
     <string name="dialog_add_whitelisted_folder_title">Whitelist folder</string>
     <string name="dialog_choose_album_to_whitelist_title">Choose album to include</string>
     <string name="whitelist_option_choose_album">Choose album to include</string>
@@ -1187,6 +1189,7 @@
     <string name="toast_folder_deleted_count">Deleted %1$d item(s)</string>
     <string name="toast_folder_delete_failed">Could not delete some selected items</string>
     <string name="toast_folder_moved_count">Moved %1$d items</string>
+    <string name="toast_folder_move_original_left">Copied, but the original could not be deleted — check storage access</string>
     <string name="toast_folder_copied_count">Copied %1$d items</string>
     <string name="toast_folder_op_failed">Could not complete the operation</string>
     <string name="toast_folder_op_no_access">No access to file storage — grant All files access</string>
