@@ -1,0 +1,4 @@
+• Security & Vault: AppLock isolation for external Intents and background lock, FLAG_SECURE, AndroidKeyStore AES-256-GCM encryption for Vault index, UUID filenames, 600k PBKDF2 backups, and FileProvider scoped to shared_media
+• Privacy & Data: Faststart-safe MP4 metadata stripping (zero-filled free boxes), atomic editor overwrite with EXIF preservation, hardened Album/Trash/Backup/Duplicate repositories
+• Theme & UI: WCAG contrast across all themes, tonal borderless MinisFilterChip, 2-level Minis App Suite Settings screen with bottom sheet pickers, 14-locale plural/string fixes
+• Stability & Performance: Fixed OOM/leaks in Depth/AVIF/MotionPhoto/Editor, split GalleryScaffold, O(1) drag-select, API 26-30 compatibility fixes, and 28 unit tests
