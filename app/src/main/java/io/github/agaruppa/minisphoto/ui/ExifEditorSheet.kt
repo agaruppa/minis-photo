@@ -97,8 +97,10 @@ fun ExifEditorSheet(
     val dateFormat = remember(photoTimeZone) {
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
             timeZone = photoTimeZone
+            isLenient = false
         }
     }
+    var validationError by remember { mutableStateOf<String?>(null) }
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var showStripDialog by remember { mutableStateOf(false) }
@@ -249,6 +251,9 @@ fun ExifEditorSheet(
                             if (removeGps) {
                                 latitudeStr = ""
                                 longitudeStr = ""
+                            } else if (latitudeStr.isBlank() && longitudeStr.isBlank() && exif?.latitude != null && exif.longitude != null) {
+                                latitudeStr = "%.6f".format(Locale.US, exif.latitude)
+                                longitudeStr = "%.6f".format(Locale.US, exif.longitude)
                             }
                         },
                         label = { Text(stringResource(R.string.exif_remove_gps)) },
@@ -607,6 +612,16 @@ fun ExifEditorSheet(
                 )
             }
 
+            if (validationError != null) {
+                Text(
+                    text = validationError!!,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp),
+                )
+            }
             // Fixed Sticky Action Buttons Row
             Row(
                 modifier = Modifier
@@ -621,22 +636,40 @@ fun ExifEditorSheet(
                 Spacer(Modifier.width(12.dp))
                 Button(
                     onClick = {
+                        validationError = null
                         val parsedTime = if (dateTakenStr.isNotBlank()) {
-                            runCatching { dateFormat.parse(dateTakenStr)?.time }.getOrNull()?.takeIf { it > 0 } ?: image.dateTaken
-                        } else image.dateTaken
-                        val parsedIso = isoStr.toIntOrNull()
-                        val parsedAperture = apertureStr.toDoubleOrNull()
-                        val parsedFocal = focalLengthStr.toDoubleOrNull()
-                        val parsedLat = latitudeStr.toDoubleOrNull()
-                        val parsedLng = longitudeStr.toDoubleOrNull()
+                            val t = runCatching { dateFormat.parse(dateTakenStr.trim())?.time }.getOrNull()?.takeIf { it > 0 }
+                            if (t == null) {
+                                validationError = "yyyy-MM-dd HH:mm:ss"
+                                return@Button
+                            }
+                            t
+                        } else if (stripAllExif) {
+                            0L
+                        } else {
+                            image.dateTaken
+                        }
+                        val parsedIso = isoStr.trim().toIntOrNull()
+                        val parsedAperture = apertureStr.trim().toDoubleOrNull()
+                        val parsedFocal = focalLengthStr.trim().toDoubleOrNull()
+                        val latTrim = latitudeStr.trim()
+                        val lngTrim = longitudeStr.trim()
+                        val parsedLat = latTrim.toDoubleOrNull()
+                        val parsedLng = lngTrim.toDoubleOrNull()
+                        if (latTrim.isNotEmpty() || lngTrim.isNotEmpty()) {
+                            if (parsedLat == null || parsedLng == null || parsedLat !in -90.0..90.0 || parsedLng !in -180.0..180.0) {
+                                validationError = "GPS: lat [-90..90], lon [-180..180]"
+                                return@Button
+                            }
+                        }
 
                         val parsedExposure = if (shutterSpeedStr.contains("/")) {
                             val parts = shutterSpeedStr.split("/")
-                            val num = parts.getOrNull(0)?.toDoubleOrNull()
-                            val den = parts.getOrNull(1)?.toDoubleOrNull()
+                            val num = parts.getOrNull(0)?.trim()?.toDoubleOrNull()
+                            val den = parts.getOrNull(1)?.trim()?.toDoubleOrNull()
                             if (num != null && den != null && den > 0) num / den else null
                         } else {
-                            shutterSpeedStr.toDoubleOrNull()
+                            shutterSpeedStr.trim().toDoubleOrNull()
                         }
 
                         val effectiveTitle = mediaTitle.trim()
@@ -669,7 +702,7 @@ fun ExifEditorSheet(
                                 removeGps || (parsedLat == null && parsedLng == null && exif?.latitude != null)
                             },
                             stripAllExif = stripAllExif,
-                            offsetTimeOriginal = exif?.offsetTimeOriginal,
+                            offsetTimeOriginal = if (stripAllExif && dateTakenStr.isBlank()) null else exif?.offsetTimeOriginal,
                         )
                         onSave(request)
                     },
@@ -694,6 +727,7 @@ fun ExifEditorSheet(
                     onClick = {
                         stripAllExif = true
                         mediaTitle = ""
+                        dateTakenStr = ""
                         userComment = ""
                         imageDescription = ""
                         artist = ""

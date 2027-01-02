@@ -110,9 +110,9 @@ fun triggerBiometricPrompt(
     subtitle: String? = null,
     onSuccess: () -> Unit,
     onError: (String) -> Unit = {}
-) {
+): CancellationSignal? {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        runCatching {
+        return runCatching {
             val executor = ContextCompat.getMainExecutor(activity)
             val promptTitle = title ?: activity.getString(R.string.app_lock_title)
             val promptSubtitle = subtitle ?: activity.getString(R.string.app_lock_scan_fingerprint)
@@ -135,17 +135,21 @@ fun triggerBiometricPrompt(
                     }
                 }
             )
+            cancellationSignal
         }.onFailure { error ->
             onError(error.message ?: activity.getString(R.string.app_lock_biometrics_unavailable))
-        }
+        }.getOrNull()
     }
+    return null
 }
 
 @Composable
 fun AppLockScreen(
     isPicker: Boolean = false,
     biometricsEnabled: Boolean = true,
+    expectedPinLength: Int = 0,
     onVerifyPin: (String) -> Boolean,
+    onVerifyPinSilent: ((String) -> Boolean)? = null,
     pinLockoutRemainingMs: () -> Long = { 0L },
     onResetLock: (() -> Unit)? = null,
     onUnlocked: () -> Unit
@@ -153,12 +157,23 @@ fun AppLockScreen(
     val context = LocalContext.current
     val activity = context as? Activity
     val haptic = LocalHapticFeedback.current
-    val hasBiometrics = remember(context) { isBiometricHardwareAvailable(context) && biometricsEnabled }
+    val hasBiometrics = remember(context, biometricsEnabled) {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && isBiometricHardwareAvailable(context) && biometricsEnabled
+    }
     var enteredPin by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isUnlockedSuccess by remember { mutableStateOf(false) }
+    var isVerifying by remember { mutableStateOf(false) }
     val shakeOffset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    var activeCancellationSignal by remember { mutableStateOf<CancellationSignal?>(null) }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            activeCancellationSignal?.cancel()
+            activeCancellationSignal = null
+        }
+    }
 
     fun performUnlock() {
         if (isUnlockedSuccess) return
@@ -199,7 +214,8 @@ fun AppLockScreen(
 
     fun triggerBiometrics() {
         if (activity != null && hasBiometrics && !activity.isFinishing && !activity.isDestroyed && !isUnlockedSuccess) {
-            triggerBiometricPrompt(
+            activeCancellationSignal?.cancel()
+            activeCancellationSignal = triggerBiometricPrompt(
                 activity = activity,
                 title = if (isPicker) context.getString(R.string.app_lock_picker_title) else context.getString(R.string.app_lock_title),
                 subtitle = context.getString(R.string.app_lock_scan_fingerprint),
@@ -248,25 +264,47 @@ fun AppLockScreen(
     }
 
     fun handleDigit(digit: String) {
-        if (isUnlockedSuccess) return
-        if (enteredPin.length < 6) {
+        if (isUnlockedSuccess || isVerifying) return
+        val maxLen = if (expectedPinLength in 4..6) expectedPinLength else 6
+        if (enteredPin.length < maxLen) {
             val nextPin = enteredPin + digit
             enteredPin = nextPin
             errorMessage = null
-            if (nextPin.length >= 4) {
-                if (onVerifyPin(nextPin)) {
-                    performUnlock()
-                } else if (pinLockoutRemainingMs() > 0L) {
-                    showPinLockout()
-                } else if (nextPin.length == 6) {
-                    triggerWrongPinAnimation()
+            if (pinLockoutRemainingMs() > 0L) {
+                showPinLockout()
+                return
+            }
+            val shouldCheck = if (expectedPinLength in 4..6) {
+                nextPin.length == expectedPinLength
+            } else {
+                nextPin.length >= 4
+            }
+            if (shouldCheck) {
+                val isFinalAttempt = (expectedPinLength in 4..6) || nextPin.length == 6
+                isVerifying = true
+                scope.launch {
+                    val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        if (isFinalAttempt || onVerifyPinSilent == null) {
+                            onVerifyPin(nextPin)
+                        } else {
+                            onVerifyPinSilent(nextPin)
+                        }
+                    }
+                    isVerifying = false
+                    if (ok) {
+                        performUnlock()
+                    } else if (pinLockoutRemainingMs() > 0L) {
+                        showPinLockout()
+                    } else if (isFinalAttempt) {
+                        triggerWrongPinAnimation()
+                    }
                 }
             }
         }
     }
 
     fun handleBackspace() {
-        if (isUnlockedSuccess) return
+        if (isUnlockedSuccess || isVerifying) return
         if (enteredPin.isNotEmpty()) {
             enteredPin = enteredPin.dropLast(1)
             errorMessage = null
@@ -713,7 +751,10 @@ fun PinSetupBottomSheet(
 fun PinChangeBottomSheet(
     onDismiss: () -> Unit,
     onVerifyOldPin: (String) -> Boolean,
-    onNewPinConfirmed: (String) -> Unit
+    onNewPinConfirmed: (String) -> Unit,
+    expectedPinLength: Int = 0,
+    onVerifyOldPinSilent: ((String) -> Boolean)? = null,
+    pinLockoutRemainingMs: () -> Long = { 0L },
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -724,6 +765,7 @@ fun PinChangeBottomSheet(
     var confirmNewPin by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isSuccess by remember { mutableStateOf(false) }
+    var isVerifying by remember { mutableStateOf(false) }
     val shakeOffset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
@@ -750,17 +792,42 @@ fun PinChangeBottomSheet(
     }
 
     fun handleDigit(digit: String) {
+        if (isVerifying || isSuccess) return
         errorMessage = null
         when (step) {
             1 -> {
-                if (oldPin.length < 6) {
+                val maxLen = if (expectedPinLength in 4..6) expectedPinLength else 6
+                if (oldPin.length < maxLen) {
                     val next = oldPin + digit
                     oldPin = next
-                    if (next.length >= 4 && onVerifyOldPin(next)) {
-                        step = 2
-                    } else if (next.length == 6) {
-                        triggerShake(context.getString(R.string.pin_incorrect_current))
+                    val remaining = pinLockoutRemainingMs()
+                    if (remaining > 0L) {
+                        triggerShake(context.getString(R.string.app_lock_too_many_attempts, ((remaining + 999L) / 1000L).toInt().coerceAtLeast(1)))
                         oldPin = ""
+                        return
+                    }
+                    val shouldCheck = if (expectedPinLength in 4..6) next.length == expectedPinLength else next.length >= 4
+                    if (shouldCheck) {
+                        val isFinal = (expectedPinLength in 4..6) || next.length == 6
+                        isVerifying = true
+                        scope.launch {
+                            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                if (isFinal || onVerifyOldPinSilent == null) onVerifyOldPin(next) else onVerifyOldPinSilent(next)
+                            }
+                            isVerifying = false
+                            if (ok) {
+                                step = 2
+                            } else {
+                                val rem = pinLockoutRemainingMs()
+                                if (rem > 0L) {
+                                    triggerShake(context.getString(R.string.app_lock_too_many_attempts, ((rem + 999L) / 1000L).toInt().coerceAtLeast(1)))
+                                    oldPin = ""
+                                } else if (isFinal) {
+                                    triggerShake(context.getString(R.string.pin_incorrect_current))
+                                    oldPin = ""
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -908,7 +975,10 @@ fun PinChangeBottomSheet(
 fun PinDisableBottomSheet(
     onDismiss: () -> Unit,
     onVerifyPin: (String) -> Boolean,
-    onSuccess: () -> Unit
+    onSuccess: () -> Unit,
+    expectedPinLength: Int = 0,
+    onVerifyPinSilent: ((String) -> Boolean)? = null,
+    pinLockoutRemainingMs: () -> Long = { 0L },
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -916,6 +986,7 @@ fun PinDisableBottomSheet(
     var pin by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isSuccess by remember { mutableStateOf(false) }
+    var isVerifying by remember { mutableStateOf(false) }
     val shakeOffset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
@@ -942,19 +1013,42 @@ fun PinDisableBottomSheet(
     }
 
     fun handleDigit(digit: String) {
+        if (isVerifying || isSuccess) return
         errorMessage = null
-        if (pin.length < 6) {
+        val maxLen = if (expectedPinLength in 4..6) expectedPinLength else 6
+        if (pin.length < maxLen) {
             val next = pin + digit
             pin = next
-            if (next.length >= 4 && onVerifyPin(next)) {
-                isSuccess = true
-                scope.launch {
-                    delay(160)
-                    onSuccess()
-                }
-            } else if (next.length == 6) {
-                triggerShake(context.getString(R.string.pin_incorrect))
+            val remaining = pinLockoutRemainingMs()
+            if (remaining > 0L) {
+                triggerShake(context.getString(R.string.app_lock_too_many_attempts, ((remaining + 999L) / 1000L).toInt().coerceAtLeast(1)))
                 pin = ""
+                return
+            }
+            val shouldCheck = if (expectedPinLength in 4..6) next.length == expectedPinLength else next.length >= 4
+            if (shouldCheck) {
+                val isFinal = (expectedPinLength in 4..6) || next.length == 6
+                isVerifying = true
+                scope.launch {
+                    val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        if (isFinal || onVerifyPinSilent == null) onVerifyPin(next) else onVerifyPinSilent(next)
+                    }
+                    isVerifying = false
+                    if (ok) {
+                        isSuccess = true
+                        delay(160)
+                        onSuccess()
+                    } else {
+                        val rem = pinLockoutRemainingMs()
+                        if (rem > 0L) {
+                            triggerShake(context.getString(R.string.app_lock_too_many_attempts, ((rem + 999L) / 1000L).toInt().coerceAtLeast(1)))
+                            pin = ""
+                        } else if (isFinal) {
+                            triggerShake(context.getString(R.string.pin_incorrect))
+                            pin = ""
+                        }
+                    }
+                }
             }
         }
     }

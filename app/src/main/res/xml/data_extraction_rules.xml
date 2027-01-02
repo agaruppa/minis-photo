@@ -1,21 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="file" path="vault" />
-        <exclude domain="file" path="vault_index.json" />
-        <exclude domain="file" path="trash" />
-        <exclude domain="file" path="trash_index.json" />
-        <exclude domain="file" path="media_snapshot.bin" />
-        <exclude domain="sharedpref" path="minisphoto_settings.xml" />
-        <exclude domain="sharedpref" path="library_preferences.xml" />
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="file" path="vault" />
-        <exclude domain="file" path="vault_index.json" />
-        <exclude domain="file" path="trash" />
-        <exclude domain="file" path="trash_index.json" />
-        <exclude domain="file" path="media_snapshot.bin" />
-        <exclude domain="sharedpref" path="minisphoto_settings.xml" />
-        <exclude domain="sharedpref" path="library_preferences.xml" />
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </device-transfer>
 </data-extraction-rules>

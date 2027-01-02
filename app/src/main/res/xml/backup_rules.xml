@@ -1,10 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <exclude domain="file" path="vault" />
+    <exclude domain="file" path="vault/" />
     <exclude domain="file" path="vault_index.json" />
-    <exclude domain="file" path="trash" />
+    <exclude domain="file" path="vault_index.json.bak" />
+    <exclude domain="file" path="vault_index.corrupt.bak" />
+    <exclude domain="file" path="trash/" />
     <exclude domain="file" path="trash_index.json" />
+    <exclude domain="file" path="trash_index.json.bak" />
     <exclude domain="file" path="media_snapshot.bin" />
+    <exclude domain="file" path="media_snapshot.bin.bak" />
     <exclude domain="sharedpref" path="minisphoto_settings.xml" />
     <exclude domain="sharedpref" path="library_preferences.xml" />
+    <exclude domain="sharedpref" path="restored_timestamps.xml" />
+    <exclude domain="sharedpref" path="gallery.xml" />
+    <exclude domain="sharedpref" path="media_generation.xml" />
+    <exclude domain="sharedpref" path="minisphoto_widget.xml" />
+    <exclude domain="sharedpref" path="minis_palette.xml" />
 </full-backup-content>

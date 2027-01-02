@@ -2497,7 +2497,10 @@ fun SettingsScreen(
     if (showChangePinDialog) {
         PinChangeBottomSheet(
             onDismiss = { showChangePinDialog = false },
-            onVerifyOldPin = { pin -> preferences.verifyPin(pin) },
+            onVerifyOldPin = { pin -> preferences.verifyPin(pin, recordFailure = true) },
+            onVerifyOldPinSilent = { pin -> preferences.verifyPin(pin, recordFailure = false) },
+            expectedPinLength = settings.appLockPinLength,
+            pinLockoutRemainingMs = { preferences.pinLockoutRemainingMs() },
             onNewPinConfirmed = { pin ->
                 preferences.setPin(pin)
                 showChangePinDialog = false
@@ -2509,7 +2512,10 @@ fun SettingsScreen(
     if (showDisablePinDialog) {
         PinDisableBottomSheet(
             onDismiss = { showDisablePinDialog = false },
-            onVerifyPin = { pin -> preferences.verifyPin(pin) },
+            onVerifyPin = { pin -> preferences.verifyPin(pin, recordFailure = true) },
+            onVerifyPinSilent = { pin -> preferences.verifyPin(pin, recordFailure = false) },
+            expectedPinLength = settings.appLockPinLength,
+            pinLockoutRemainingMs = { preferences.pinLockoutRemainingMs() },
             onSuccess = {
                 preferences.removePin()
                 showDisablePinDialog = false
@@ -3715,7 +3721,44 @@ private fun SettingsPrivacySecurityCard(
                     title = stringResource(R.string.settings_vault_biometric_title),
                     subtitle = stringResource(R.string.settings_vault_biometric_desc),
                     checked = settings.biometricLockEnabled,
-                    onCheckedChange = { preferences.setBiometricLockEnabled(it) }
+                    onCheckedChange = { enable ->
+                        if (enable) {
+                            preferences.setBiometricLockEnabled(true)
+                        } else {
+                            // Require device authentication before disabling Vault protection.
+                            val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
+                            if (keyguard == null || !keyguard.isDeviceSecure) {
+                                preferences.setBiometricLockEnabled(false)
+                            } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                                val builder = android.hardware.biometrics.BiometricPrompt.Builder(context)
+                                    .setTitle(context.getString(R.string.vault_unlock_title))
+                                    .setSubtitle(context.getString(R.string.settings_vault_biometric_title))
+                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                                    builder.setAllowedAuthenticators(
+                                        android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                                            android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                                            android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                                    )
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    builder.setDeviceCredentialAllowed(true)
+                                }
+                                runCatching {
+                                    builder.build().authenticate(
+                                        android.os.CancellationSignal(),
+                                        context.mainExecutor,
+                                        object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                                            override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) {
+                                                preferences.setBiometricLockEnabled(false)
+                                            }
+                                        }
+                                    )
+                                }
+                            } else {
+                                Toast.makeText(context, R.string.vault_unlock_subtitle, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
                 )
             }
         }

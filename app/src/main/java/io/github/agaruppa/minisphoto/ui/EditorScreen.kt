@@ -147,6 +147,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.agaruppa.minisphoto.R
 import io.github.agaruppa.minisphoto.data.MediaImage
+import io.github.agaruppa.minisphoto.data.isGif
+import io.github.agaruppa.minisphoto.data.isSvg
 import io.github.agaruppa.minisphoto.data.SettingsPreferences
 import io.github.agaruppa.minisphoto.data.isRaw
 import kotlinx.coroutines.CancellationException
@@ -291,8 +293,17 @@ fun EditorScreen(
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val scope = rememberCoroutineScope()
     val settingsPrefs = remember { SettingsPreferences(context) }
-    var overwriteOriginal by remember(image.id) {
-        mutableStateOf(settingsPrefs.state.value.editorOverwriteOriginal && !image.isRaw)
+    val canOverwriteOriginal = remember(image.id, image.mimeType, image.path, image.name) {
+        if (image.isRaw || image.isGif || image.isSvg) return@remember false
+        val mime = image.mimeType.lowercase()
+        val name = (image.name.ifBlank { image.path }).lowercase()
+        val isJpeg = mime.contains("jpeg") || mime.contains("jpg") || name.endsWith(".jpg") || name.endsWith(".jpeg")
+        val isPng = mime.contains("png") || name.endsWith(".png")
+        val isWebp = mime.contains("webp") || name.endsWith(".webp")
+        isJpeg || isPng || isWebp
+    }
+    var overwriteOriginal by remember(image.id, canOverwriteOriginal) {
+        mutableStateOf(settingsPrefs.state.value.editorOverwriteOriginal && canOverwriteOriginal)
     }
     var saving by remember { mutableStateOf(false) }
     var pendingOverwriteBytes by remember { mutableStateOf<ByteArray?>(null) }
@@ -1019,10 +1030,10 @@ fun EditorScreen(
         SaveAsDialog(
             selectedFormat = selectedExportFormat,
             originalFormat = originalExportFormat,
-            overwriteOriginal = overwriteOriginal && !image.isRaw,
+            overwriteOriginal = overwriteOriginal && canOverwriteOriginal,
             isVaultImage = isVaultImage,
             onToggleOverwrite = {
-                if (!image.isRaw) {
+                if (canOverwriteOriginal) {
                     overwriteOriginal = it
                     if (it) {
                         selectedExportFormat = originalExportFormat
@@ -1039,7 +1050,7 @@ fun EditorScreen(
                 val crop = RectF(session.crop)
                 val strokes = session.strokes.map { it.copy(points = it.points.toMutableList()) }
                 val textOverlays = session.textOverlays.map { it.copy() }
-                val shouldOverwrite = overwriteOriginal && !image.isRaw
+                val shouldOverwrite = overwriteOriginal && canOverwriteOriginal
                 val format = if (shouldOverwrite) originalExportFormat else selectedExportFormat
                 saving = true
                 scope.launch {
@@ -1396,6 +1407,8 @@ private fun PrecisionDialSlider(
             }
         }
 
+        val latestOnValueChange by androidx.compose.runtime.rememberUpdatedState(onValueChange)
+        val latestOnActiveChanged by androidx.compose.runtime.rememberUpdatedState(onActiveChanged)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1405,20 +1418,20 @@ private fun PrecisionDialSlider(
                         val frac = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                         val raw = valueRange.start + frac * span
                         val snapped = if (abs(raw - defaultValue) <= snapWindow) defaultValue else raw
-                        onValueChange(snapped.coerceIn(valueRange.start, valueRange.endInclusive))
+                        latestOnValueChange(snapped.coerceIn(valueRange.start, valueRange.endInclusive))
                     }
                 }
                 .pointerInput(valueRange, defaultValue) {
                     detectHorizontalDragGestures(
-                        onDragStart = { onActiveChanged(true) },
-                        onDragEnd = { onActiveChanged(false) },
-                        onDragCancel = { onActiveChanged(false) },
+                        onDragStart = { latestOnActiveChanged(true) },
+                        onDragEnd = { latestOnActiveChanged(false) },
+                        onDragCancel = { latestOnActiveChanged(false) },
                         onHorizontalDrag = { change, _ ->
                             change.consume()
                             val frac = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                             val raw = valueRange.start + frac * span
                             val snapped = if (abs(raw - defaultValue) <= snapWindow) defaultValue else raw
-                            onValueChange(snapped.coerceIn(valueRange.start, valueRange.endInclusive))
+                            latestOnValueChange(snapped.coerceIn(valueRange.start, valueRange.endInclusive))
                         }
                     )
                 }
@@ -1781,8 +1794,10 @@ private fun AdjustDeck(
     onResetAll: () -> Unit,
 ) {
     val activeValue = adjustValueOf(adjustments, selected)
+    val latestAdjustments by androidx.compose.runtime.rememberUpdatedState(adjustments)
+    val latestSelected by androidx.compose.runtime.rememberUpdatedState(selected)
     val updateActive: (Float) -> Unit = { v ->
-        onUpdateAdjustments(withAdjustValue(adjustments, selected, v))
+        onUpdateAdjustments(withAdjustValue(latestAdjustments, latestSelected, v))
     }
     val displayInt = selected.displayNumber(activeValue)
     val formatted = if (!selected.isUnidirectional() && displayInt > 0) "+$displayInt" else "$displayInt"

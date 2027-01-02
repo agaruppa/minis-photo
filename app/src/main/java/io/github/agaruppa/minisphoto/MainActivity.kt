@@ -14,6 +14,7 @@ import androidx.core.view.WindowCompat
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.agaruppa.minisphoto.data.SettingsPreferences
 import io.github.agaruppa.minisphoto.data.ThemeMode
@@ -35,16 +36,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         currentIntentState.value = intent
-        MinisPhotoWidget.refreshAll(this)
+        MinisPhotoWidget.refreshAll(applicationContext)
         enableEdgeToEdge()
         val settingsPreferences = SettingsPreferences(this)
         val initialSettings = settingsPreferences.state.value
-        val isDark = when (initialSettings.themeMode) {
+        val cachedPalette = MinisPaletteProvider.palette.value
+            ?.takeIf { initialSettings.accentColor == io.github.agaruppa.minisphoto.data.AccentColor.MATERIAL_YOU }
+        val isDark = cachedPalette?.isDark ?: when (initialSettings.themeMode) {
             io.github.agaruppa.minisphoto.data.ThemeMode.LIGHT -> false
             io.github.agaruppa.minisphoto.data.ThemeMode.DARK -> true
             io.github.agaruppa.minisphoto.data.ThemeMode.SYSTEM -> (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         }
         val bgColor = when {
+            cachedPalette != null -> cachedPalette.background.toArgb()
             isDark && initialSettings.amoledBlack -> android.graphics.Color.BLACK
             isDark -> 0xFF141218.toInt()
             else -> 0xFFFFF8FF.toInt()
@@ -79,8 +83,7 @@ class MainActivity : ComponentActivity() {
                 (activeIntent.action == Intent.ACTION_PICK || activeIntent.action == Intent.ACTION_GET_CONTENT)
             val isCameraReviewAction = !isLaunchedFromHistory && (
                 activeIntent.action == "com.android.camera.action.REVIEW" ||
-                    activeIntent.action == "android.provider.MediaStore.ACTION_REVIEW" ||
-                    activeIntent.action == "android.provider.MediaStore.ACTION_REVIEW_SECURE"
+                    activeIntent.action == "android.provider.action.REVIEW"
                 )
             val isViewAction = !isLaunchedFromHistory && (
                 activeIntent.action == Intent.ACTION_VIEW ||
@@ -136,9 +139,14 @@ class MainActivity : ComponentActivity() {
                     initialOpenLatest = shouldOpenLatest,
                     initialIntentGeneration = intentGeneration,
                     onPick = if (pickerMode) {{ media ->
+                        val pickUri = if (media.uri.scheme == "file") {
+                            io.github.agaruppa.minisphoto.ui.getShareUri(this@MainActivity, media)
+                        } else {
+                            media.uri
+                        }
                         val result = Intent().apply {
-                            data = media.uri
-                            clipData = ClipData.newUri(contentResolver, media.name, media.uri)
+                            data = pickUri
+                            clipData = ClipData.newUri(contentResolver, media.name, pickUri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
                         setResult(Activity.RESULT_OK, result)

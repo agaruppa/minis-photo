@@ -1525,8 +1525,11 @@ internal fun buildPerspectiveMatrix(
     return matrix
 }
 
-internal fun createPixelatedBitmap(source: Bitmap, strength: Int): Bitmap {
-    val block = strength.coerceAtLeast(2)
+internal fun createPixelatedBitmap(source: Bitmap, strength: Int, fullWidthReference: Float = source.width.toFloat()): Bitmap {
+    // Normalize pixel block size to a 1600px preview baseline so 50MP exports keep the exact
+    // same visual privacy strength as the editor preview.
+    val scale = (fullWidthReference / 1600f).coerceAtLeast(0.5f)
+    val block = (strength * scale).toInt().coerceAtLeast(2)
     val tiny = Bitmap.createScaledBitmap(source, (source.width / block).coerceAtLeast(1),
         (source.height / block).coerceAtLeast(1), false)
     val scaled = Bitmap.createScaledBitmap(tiny, source.width, source.height, false)
@@ -1534,14 +1537,17 @@ internal fun createPixelatedBitmap(source: Bitmap, strength: Int): Bitmap {
     return scaled
 }
 
-internal fun createBlurredBitmap(source: Bitmap, strength: Int): Bitmap {
-    val down = maxOf(3, maxOf(source.width, source.height) / 1200)
-    val width = (source.width / down).coerceAtLeast(1); val height = (source.height / down).coerceAtLeast(1)
+internal fun createBlurredBitmap(source: Bitmap, strength: Int, fullWidthReference: Float = source.width.toFloat()): Bitmap {
+    // Downscale proportionally to fullWidthReference so blur radius represents the same fraction
+    // of the image width on 1600px previews and 50MP exports.
+    val baseDown = maxOf(3f, fullWidthReference / 533f)
+    val width = (source.width / baseDown).toInt().coerceIn(1, source.width)
+    val height = (source.height / baseDown).toInt().coerceIn(1, source.height)
     val downscaled = Bitmap.createScaledBitmap(source, width, height, true)
     val small = downscaled.copy(Bitmap.Config.ARGB_8888, true) ?: downscaled
     if (downscaled !== source && downscaled !== small) downscaled.recycle()
     val pixels = IntArray(width * height); small.getPixels(pixels, 0, width, 0, 0, width, height)
-    val radius = (strength / down).coerceIn(1, 18)
+    val radius = (strength / 3f).toInt().coerceIn(1, 24)
     repeat(3) { boxBlur(pixels, width, height, radius) }
     small.setPixels(pixels, 0, width, 0, 0, width, height)
     val result = Bitmap.createScaledBitmap(small, source.width, source.height, true)

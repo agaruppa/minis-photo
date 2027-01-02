@@ -219,8 +219,10 @@ data class SettingsState(
     val appLockEnabled: Boolean = false,
     val appLockPinHash: String = "",
     val appLockPinSalt: String = "",
+    val appLockPinLength: Int = 0,
     val appLockFailedAttempts: Int = 0,
     val appLockLockoutUntil: Long = 0L,
+    val appLockLockoutElapsedUntil: Long = 0L,
     val appLockBiometricsEnabled: Boolean = true,
     val confirmDelete: Boolean = false,
     val deleteMode: DeleteMode = DeleteMode.TRASH,
@@ -451,75 +453,104 @@ class SettingsPreferences(context: Context) {
     fun setPin(pin: String) {
         val salt = java.util.UUID.randomUUID().toString()
         val hash = hashPin(pin, salt) ?: legacyHashPin(pin, salt)
-        update {
+        updateSecurity {
             copy(
                 appLockPinHash = hash,
                 appLockPinSalt = salt,
+                appLockPinLength = pin.length,
                 appLockEnabled = true,
                 appLockFailedAttempts = 0,
                 appLockLockoutUntil = 0L,
+                appLockLockoutElapsedUntil = 0L,
             )
         }
     }
 
-    fun verifyPin(pin: String): Boolean {
-        val current = _state.value
+    fun verifyPin(pin: String, recordFailure: Boolean = true): Boolean {
+        val current = synchronized(sharedLock) { _state.value }
         val stored = current.appLockPinHash
         if (stored.isEmpty()) return false
-        if (current.appLockLockoutUntil > System.currentTimeMillis()) return false
-        val verified = if (stored.startsWith("pbkdf2:")) {
+        if (pinLockoutRemainingMs() > 0L) return false
+        val computed = if (stored.startsWith("pbkdf2:")) {
             val parts = stored.split(":")
             val iterations = parts.getOrNull(1)?.toIntOrNull() ?: return false
-            hashPinWithIterations(pin, current.appLockPinSalt, iterations) == stored
+            hashPinWithIterations(pin, current.appLockPinSalt, iterations) ?: return false
         } else {
-            legacyHashPin(pin, current.appLockPinSalt) == stored
+            legacyHashPin(pin, current.appLockPinSalt)
         }
+        val verified = java.security.MessageDigest.isEqual(
+            computed.toByteArray(Charsets.UTF_8),
+            stored.toByteArray(Charsets.UTF_8)
+        )
         if (verified) {
-            if (current.appLockFailedAttempts != 0 || current.appLockLockoutUntil != 0L || !stored.startsWith("pbkdf2:")) {
+            if (current.appLockFailedAttempts != 0 ||
+                current.appLockLockoutUntil != 0L ||
+                current.appLockLockoutElapsedUntil != 0L ||
+                current.appLockPinLength != pin.length ||
+                !stored.startsWith("pbkdf2:")
+            ) {
                 // Reset throttling and silently upgrade legacy hashes while the PIN is known.
                 val upgraded = if (stored.startsWith("pbkdf2:")) stored else (hashPin(pin, current.appLockPinSalt) ?: stored)
-                update {
+                updateSecurity {
                     copy(
                         appLockPinHash = upgraded,
+                        appLockPinLength = pin.length,
                         appLockFailedAttempts = 0,
                         appLockLockoutUntil = 0L,
+                        appLockLockoutElapsedUntil = 0L,
                     )
                 }
             }
             return true
         }
-        registerPinFailure(current)
+        if (recordFailure) {
+            registerPinFailure()
+        }
         return false
     }
 
     fun pinLockoutRemainingMs(): Long {
-        return (_state.value.appLockLockoutUntil - System.currentTimeMillis()).coerceAtLeast(0L)
+        val s = synchronized(sharedLock) { _state.value }
+        val elapsedNow = runCatching { android.os.SystemClock.elapsedRealtime() }.getOrDefault(0L)
+        val elapsedRemaining = if (s.appLockLockoutElapsedUntil > 0L && elapsedNow > 0L) {
+            // If device rebooted, elapsedNow may be smaller than the boot-era timestamp only if reboot happened;
+            // cap by max lockout duration (10 minutes) so a reboot never causes a huge false lockout.
+            val diff = s.appLockLockoutElapsedUntil - elapsedNow
+            if (diff in 1L..600_000L) diff else 0L
+        } else 0L
+        val wallRemaining = (s.appLockLockoutUntil - System.currentTimeMillis()).coerceIn(0L, 600_000L)
+        return maxOf(elapsedRemaining, wallRemaining)
     }
 
-    private fun registerPinFailure(current: SettingsState) {
-        val attempts = current.appLockFailedAttempts + 1
-        val lockoutMs = when {
-            attempts < 5 -> 0L
-            attempts < 10 -> 30_000L
-            attempts < 15 -> 120_000L
-            else -> 600_000L
-        }
-        update {
+    private fun registerPinFailure() {
+        updateSecurity {
+            val attempts = appLockFailedAttempts + 1
+            val lockoutMs = when {
+                attempts < 5 -> 0L
+                attempts < 10 -> 30_000L
+                attempts < 15 -> 120_000L
+                else -> 600_000L
+            }
+            val nowWall = System.currentTimeMillis()
+            val nowElapsed = runCatching { android.os.SystemClock.elapsedRealtime() }.getOrDefault(0L)
             copy(
                 appLockFailedAttempts = attempts,
-                appLockLockoutUntil = if (lockoutMs > 0L) System.currentTimeMillis() + lockoutMs else 0L,
+                appLockLockoutUntil = if (lockoutMs > 0L) nowWall + lockoutMs else 0L,
+                appLockLockoutElapsedUntil = if (lockoutMs > 0L && nowElapsed > 0L) nowElapsed + lockoutMs else 0L,
             )
         }
     }
 
     fun removePin() {
-        update {
+        updateSecurity {
             copy(
                 appLockPinHash = "",
                 appLockPinSalt = "",
+                appLockPinLength = 0,
                 appLockEnabled = false,
                 appLockFailedAttempts = 0,
                 appLockLockoutUntil = 0L,
+                appLockLockoutElapsedUntil = 0L,
             )
         }
     }
@@ -552,7 +583,13 @@ class SettingsPreferences(context: Context) {
             val reset = SettingsState().copy(
                 appLockPinHash = current.appLockPinHash,
                 appLockPinSalt = current.appLockPinSalt,
+                appLockPinLength = current.appLockPinLength,
                 appLockEnabled = current.appLockEnabled,
+                appLockFailedAttempts = current.appLockFailedAttempts,
+                appLockLockoutUntil = current.appLockLockoutUntil,
+                appLockLockoutElapsedUntil = current.appLockLockoutElapsedUntil,
+                appLockBiometricsEnabled = current.appLockBiometricsEnabled,
+                biometricLockEnabled = current.biometricLockEnabled,
                 autoBackupEnabled = current.autoBackupEnabled,
                 autoBackupTreeUri = current.autoBackupTreeUri,
                 autoBackupFolderLabel = current.autoBackupFolderLabel,
@@ -574,9 +611,13 @@ class SettingsPreferences(context: Context) {
             val merged = restored.copy(
                 appLockPinHash = current.appLockPinHash,
                 appLockPinSalt = current.appLockPinSalt,
+                appLockPinLength = current.appLockPinLength,
                 appLockEnabled = current.appLockEnabled,
                 appLockFailedAttempts = current.appLockFailedAttempts,
                 appLockLockoutUntil = current.appLockLockoutUntil,
+                appLockLockoutElapsedUntil = current.appLockLockoutElapsedUntil,
+                // Never allow an unauthenticated JSON backup import to weaken Vault protection.
+                biometricLockEnabled = current.biometricLockEnabled || restored.biometricLockEnabled,
                 firstLaunchLanguageSetupDone = current.firstLaunchLanguageSetupDone,
                 autoBackupEnabled = current.autoBackupEnabled,
                 autoBackupTreeUri = current.autoBackupTreeUri,
@@ -598,6 +639,14 @@ class SettingsPreferences(context: Context) {
             val updated = _state.value.transform()
             _state.value = updated
             write(updated)
+        }
+    }
+
+    private fun updateSecurity(transform: SettingsState.() -> SettingsState) {
+        synchronized(sharedLock) {
+            val updated = _state.value.transform()
+            _state.value = updated
+            write(updated, sync = true)
         }
     }
 
@@ -700,8 +749,10 @@ class SettingsPreferences(context: Context) {
             appLockEnabled = prefs.getBoolean("app_lock_enabled", false),
             appLockPinHash = prefs.getString("app_lock_pin_hash", "").orEmpty(),
             appLockPinSalt = prefs.getString("app_lock_pin_salt", "").orEmpty(),
+            appLockPinLength = prefs.getInt("app_lock_pin_length", 0),
             appLockFailedAttempts = prefs.getInt("app_lock_failed_attempts", 0),
             appLockLockoutUntil = prefs.getLong("app_lock_lockout_until", 0L),
+            appLockLockoutElapsedUntil = prefs.getLong("app_lock_lockout_elapsed_until", 0L),
             appLockBiometricsEnabled = prefs.getBoolean("app_lock_biometrics_enabled", true),
             confirmDelete = prefs.getBoolean("confirm_delete", false),
             deleteMode = runCatching { DeleteMode.valueOf(prefs.getString("delete_mode", null).orEmpty()) }.getOrDefault(DeleteMode.TRASH),
@@ -735,8 +786,8 @@ class SettingsPreferences(context: Context) {
         )
     }
 
-    private fun write(state: SettingsState) {
-        prefs.edit()
+    private fun write(state: SettingsState, sync: Boolean = false) {
+        val editor = prefs.edit()
             .putString("theme_mode", state.themeMode.name)
             .putBoolean("amoled_black", state.amoledBlack)
             .putString("accent_color", state.accentColor.name)
@@ -802,8 +853,10 @@ class SettingsPreferences(context: Context) {
             .putBoolean("app_lock_enabled", state.appLockEnabled)
             .putString("app_lock_pin_hash", state.appLockPinHash)
             .putString("app_lock_pin_salt", state.appLockPinSalt)
+            .putInt("app_lock_pin_length", state.appLockPinLength)
             .putInt("app_lock_failed_attempts", state.appLockFailedAttempts)
             .putLong("app_lock_lockout_until", state.appLockLockoutUntil)
+            .putLong("app_lock_lockout_elapsed_until", state.appLockLockoutElapsedUntil)
             .putBoolean("app_lock_biometrics_enabled", state.appLockBiometricsEnabled)
             .putBoolean("confirm_delete", state.confirmDelete)
             .putString("delete_mode", state.deleteMode.name)
@@ -832,6 +885,6 @@ class SettingsPreferences(context: Context) {
             .putString("last_auto_backup_error", state.lastAutoBackupError)
             .putString("last_auto_backup_hash", state.lastAutoBackupHash)
             .putInt("auto_backup_consecutive_failures", state.autoBackupConsecutiveFailures)
-            .apply()
+        if (sync) editor.commit() else editor.apply()
     }
 }

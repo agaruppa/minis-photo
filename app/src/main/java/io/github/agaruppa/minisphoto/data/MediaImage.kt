@@ -308,6 +308,7 @@ data class ExifEditRequest(
     val removeGps: Boolean = false,
     val stripAllExif: Boolean = false,
     val offsetTimeOriginal: String? = null,
+    val clearEmptyFields: Boolean = true,
 )
 
 fun cleanExifString(raw: String?): String? {
@@ -829,10 +830,16 @@ fun applyExifToExifInterface(exif: androidx.exifinterface.media.ExifInterface, r
             androidx.exifinterface.media.ExifInterface.TAG_MODEL,
             androidx.exifinterface.media.ExifInterface.TAG_LENS_MAKE,
             androidx.exifinterface.media.ExifInterface.TAG_LENS_MODEL,
+            androidx.exifinterface.media.ExifInterface.TAG_LENS_SPECIFICATION,
+            androidx.exifinterface.media.ExifInterface.TAG_LENS_SERIAL_NUMBER,
+            androidx.exifinterface.media.ExifInterface.TAG_BODY_SERIAL_NUMBER,
+            androidx.exifinterface.media.ExifInterface.TAG_CAMERA_OWNER_NAME,
+            androidx.exifinterface.media.ExifInterface.TAG_MAKER_NOTE,
             androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER,
             androidx.exifinterface.media.ExifInterface.TAG_APERTURE_VALUE,
             androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME,
             androidx.exifinterface.media.ExifInterface.TAG_SHUTTER_SPEED_VALUE,
+            @Suppress("DEPRECATION")
             androidx.exifinterface.media.ExifInterface.TAG_ISO_SPEED_RATINGS,
             androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
             androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH,
@@ -843,6 +850,7 @@ fun applyExifToExifInterface(exif: androidx.exifinterface.media.ExifInterface, r
             androidx.exifinterface.media.ExifInterface.TAG_DATETIME_DIGITIZED,
             androidx.exifinterface.media.ExifInterface.TAG_OFFSET_TIME_ORIGINAL,
             androidx.exifinterface.media.ExifInterface.TAG_OFFSET_TIME,
+            androidx.exifinterface.media.ExifInterface.TAG_OFFSET_TIME_DIGITIZED,
             androidx.exifinterface.media.ExifInterface.TAG_SUBSEC_TIME_ORIGINAL,
             androidx.exifinterface.media.ExifInterface.TAG_SUBSEC_TIME_DIGITIZED,
             androidx.exifinterface.media.ExifInterface.TAG_SUBSEC_TIME,
@@ -858,6 +866,17 @@ fun applyExifToExifInterface(exif: androidx.exifinterface.media.ExifInterface, r
             androidx.exifinterface.media.ExifInterface.TAG_GPS_DATESTAMP,
             androidx.exifinterface.media.ExifInterface.TAG_GPS_TIMESTAMP,
             androidx.exifinterface.media.ExifInterface.TAG_GPS_PROCESSING_METHOD,
+            androidx.exifinterface.media.ExifInterface.TAG_GPS_AREA_INFORMATION,
+            androidx.exifinterface.media.ExifInterface.TAG_GPS_SPEED,
+            androidx.exifinterface.media.ExifInterface.TAG_GPS_SPEED_REF,
+            androidx.exifinterface.media.ExifInterface.TAG_GPS_TRACK,
+            androidx.exifinterface.media.ExifInterface.TAG_GPS_TRACK_REF,
+            androidx.exifinterface.media.ExifInterface.TAG_GPS_IMG_DIRECTION,
+            androidx.exifinterface.media.ExifInterface.TAG_GPS_IMG_DIRECTION_REF,
+            androidx.exifinterface.media.ExifInterface.TAG_GPS_DEST_LATITUDE,
+            androidx.exifinterface.media.ExifInterface.TAG_GPS_DEST_LATITUDE_REF,
+            androidx.exifinterface.media.ExifInterface.TAG_GPS_DEST_LONGITUDE,
+            androidx.exifinterface.media.ExifInterface.TAG_GPS_DEST_LONGITUDE_REF,
         )
         for (tag in tagsToClear) {
             exif.setAttribute(tag, null)
@@ -870,38 +889,59 @@ private fun applyExifEditFields(
     exif: androidx.exifinterface.media.ExifInterface,
     request: ExifEditRequest,
 ) {
+    val clearEmpty = request.clearEmptyFields && !request.stripAllExif
     if (request.title.isNotBlank()) {
         exif.setAttribute("DocumentName", request.title.trim())
         exif.setAttribute("XPTitle", request.title.trim())
+    } else if (clearEmpty) {
+        exif.setAttribute("DocumentName", null)
+        exif.setAttribute("XPTitle", null)
     }
     if (!request.imageDescription.isNullOrBlank()) {
         setExifAttributeUnicode(exif, androidx.exifinterface.media.ExifInterface.TAG_IMAGE_DESCRIPTION, request.imageDescription.trim())
+    } else if (clearEmpty) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_IMAGE_DESCRIPTION, null)
     }
     if (!request.userComment.isNullOrBlank()) {
         setExifAttributeUnicode(exif, androidx.exifinterface.media.ExifInterface.TAG_USER_COMMENT, request.userComment.trim())
         exif.setAttribute("XPComment", request.userComment.trim())
+    } else if (clearEmpty) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_USER_COMMENT, null)
+        exif.setAttribute("XPComment", null)
     }
     if (!request.artist.isNullOrBlank()) {
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ARTIST, request.artist.trim())
+    } else if (clearEmpty) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ARTIST, null)
     }
     if (!request.copyright.isNullOrBlank()) {
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_COPYRIGHT, request.copyright.trim())
+    } else if (clearEmpty) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_COPYRIGHT, null)
     }
     if (!request.software.isNullOrBlank()) {
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_SOFTWARE, request.software.trim())
+    } else if (clearEmpty) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_SOFTWARE, null)
     }
 
     if (!request.cameraMake.isNullOrBlank()) {
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MAKE, request.cameraMake.trim())
+    } else if (clearEmpty) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MAKE, null)
     }
     if (!request.cameraModel.isNullOrBlank()) {
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MODEL, request.cameraModel.trim())
+    } else if (clearEmpty) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MODEL, null)
     }
     if (!request.lensModel.isNullOrBlank()) {
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_LENS_MODEL, request.lensModel.trim())
+    } else if (clearEmpty) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_LENS_MODEL, null)
     }
 
-    if (request.dateTakenMillis > 0) {
+    if (request.dateTakenMillis > 0L) {
         val dateFormat = java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.US)
         val offset = request.offsetTimeOriginal?.trim()
         if (!offset.isNullOrBlank()) {
@@ -918,24 +958,34 @@ private fun applyExifEditFields(
 
     if (request.fNumber != null && request.fNumber > 0) {
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER, request.fNumber.toString())
+    } else if (clearEmpty) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER, null)
     }
     if (request.exposureTime != null && request.exposureTime > 0) {
-        val expStr = if (request.exposureTime < 1.0) {
-            "1/${kotlin.math.round(1.0 / request.exposureTime).toLong()}"
-        } else {
-            request.exposureTime.toString()
-        }
-        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME, expStr)
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME, request.exposureTime.toString())
+    } else if (clearEmpty) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME, null)
     }
     if (request.iso != null && request.iso > 0) {
+        @Suppress("DEPRECATION")
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ISO_SPEED_RATINGS, request.iso.toString())
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, request.iso.toString())
+    } else if (clearEmpty) {
+        @Suppress("DEPRECATION")
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ISO_SPEED_RATINGS, null)
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, null)
     }
     if (request.focalLength != null && request.focalLength > 0) {
-        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH, request.focalLength.toString())
+        // ExifInterface requires a rational string ("num/den") for TAG_FOCAL_LENGTH; decimals are dropped.
+        val scaled = kotlin.math.round(request.focalLength * 100.0).toLong().coerceAtLeast(1L)
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH, "$scaled/100")
+    } else if (clearEmpty) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH, null)
     }
     if (request.whiteBalance != null) {
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_WHITE_BALANCE, request.whiteBalance.toString())
+    } else if (clearEmpty) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_WHITE_BALANCE, null)
     }
 
     if (request.removeGps) {
@@ -948,7 +998,13 @@ private fun applyExifEditFields(
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_DATESTAMP, null)
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_TIMESTAMP, null)
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_PROCESSING_METHOD, null)
-    } else if (request.latitude != null && request.longitude != null) {
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_IMG_DIRECTION, null)
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_IMG_DIRECTION_REF, null)
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_SPEED, null)
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_SPEED_REF, null)
+    } else if (request.latitude != null && request.longitude != null &&
+        request.latitude in -90.0..90.0 && request.longitude in -180.0..180.0
+    ) {
         exif.setLatLong(request.latitude, request.longitude)
     }
 
@@ -966,7 +1022,7 @@ fun saveExifToMedia(context: android.content.Context, uri: Uri, path: String, re
     if (path.isNotBlank()) {
         val fileRes = runCatching {
             val file = java.io.File(path)
-            if (file.exists()) {
+            if (file.exists() && file.canWrite()) {
                 val exif = androidx.exifinterface.media.ExifInterface(file)
                 applyExifToExifInterface(exif, request)
                 exif.saveAttributes()
@@ -978,16 +1034,17 @@ fun saveExifToMedia(context: android.content.Context, uri: Uri, path: String, re
         }
     }
     if (!saved) {
-        val pfdRes = runCatching {
+        try {
             context.contentResolver.openFileDescriptor(uri, "rw")?.use { pfd ->
                 val exif = androidx.exifinterface.media.ExifInterface(pfd.fileDescriptor)
                 applyExifToExifInterface(exif, request)
                 exif.saveAttributes()
                 saved = true
             }
-        }
-        if (pfdRes.isFailure) {
-            android.util.Log.w("MinisPhoto", "PFD save failed for $uri", pfdRes.exceptionOrNull())
+        } catch (se: SecurityException) {
+            throw se
+        } catch (e: Throwable) {
+            android.util.Log.w("MinisPhoto", "PFD save failed for $uri", e)
         }
     }
     return saved
@@ -1049,10 +1106,25 @@ private fun queryDataColumn(context: Context, uri: Uri): String? {
     }.getOrNull()
 }
 
+internal fun isPrivateAppPath(context: Context, path: String?): Boolean {
+    if (path.isNullOrBlank()) return false
+    val candidate = runCatching { File(path).canonicalPath }.getOrNull() ?: return true
+    val privateRoots = listOfNotNull(
+        runCatching { context.dataDir.canonicalPath }.getOrNull(),
+        runCatching { context.filesDir.canonicalPath }.getOrNull(),
+        runCatching { context.cacheDir.canonicalPath }.getOrNull(),
+    )
+    return privateRoots.any { root ->
+        candidate == root || candidate.startsWith("$root/")
+    }
+}
+
 fun resolvePhysicalPath(context: Context, uri: Uri): String? {
     val scheme = uri.scheme
     if (scheme.equals("file", ignoreCase = true)) {
-        return Uri.decode(uri.path)
+        val decoded = Uri.decode(uri.path)
+        if (isPrivateAppPath(context, decoded)) return null
+        return decoded
     }
     if (!scheme.equals("content", ignoreCase = true)) {
         return null
@@ -1065,10 +1137,10 @@ fun resolvePhysicalPath(context: Context, uri: Uri): String? {
 
     // 1. Direct scan for embedded storage paths (MT Manager, Telegram, etc.)
     extractStoragePath(decodedUriString)?.let { candidate ->
-        if (File(candidate).exists()) return candidate
+        if (!isPrivateAppPath(context, candidate) && File(candidate).exists()) return candidate
     }
     extractStoragePath(decodedPath)?.let { candidate ->
-        if (File(candidate).exists()) return candidate
+        if (!isPrivateAppPath(context, candidate) && File(candidate).exists()) return candidate
     }
 
     val authority = uri.authority.orEmpty()
@@ -1079,7 +1151,7 @@ fun resolvePhysicalPath(context: Context, uri: Uri): String? {
             val docId = DocumentsContract.getDocumentId(uri)
             when (authority) {
                 "com.android.externalstorage.documents" -> {
-                    val split = docId.split(":")
+                    val split = docId.split(":", limit = 2)
                     val type = split.getOrNull(0).orEmpty()
                     val relPath = if (split.size > 1) split[1].removePrefix("/") else ""
                     val path = if (type.equals("primary", ignoreCase = true)) {
@@ -1087,12 +1159,12 @@ fun resolvePhysicalPath(context: Context, uri: Uri): String? {
                     } else {
                         "/storage/$type/$relPath"
                     }
-                    if (File(path).exists() || path.isNotBlank()) return path
+                    if (!isPrivateAppPath(context, path) && (File(path).exists() || path.isNotBlank())) return path
                 }
                 "com.android.providers.downloads.documents" -> {
                     if (docId.startsWith("raw:")) {
                         val path = docId.removePrefix("raw:")
-                        if (File(path).exists() || path.startsWith("/storage/")) return path
+                        if (!isPrivateAppPath(context, path) && (File(path).exists() || path.startsWith("/storage/"))) return path
                     }
                     val id = docId.removePrefix("msf:")
                     if (id.toLongOrNull() != null) {
@@ -1100,11 +1172,11 @@ fun resolvePhysicalPath(context: Context, uri: Uri): String? {
                             Uri.parse("content://downloads/public_downloads"),
                             id.toLong()
                         )
-                        queryDataColumn(context, downloadUri)?.let { return it }
+                        queryDataColumn(context, downloadUri)?.takeUnless { isPrivateAppPath(context, it) }?.let { return it }
                     }
                 }
                 "com.android.providers.media.documents" -> {
-                    val split = docId.split(":")
+                    val split = docId.split(":", limit = 2)
                     val type = split.getOrNull(0).orEmpty()
                     val id = split.getOrNull(1)?.toLongOrNull()
                     if (id != null) {
@@ -1114,7 +1186,7 @@ fun resolvePhysicalPath(context: Context, uri: Uri): String? {
                             "audio" -> ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
                             else -> ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id)
                         }
-                        queryDataColumn(context, mediaUri)?.let { return it }
+                        queryDataColumn(context, mediaUri)?.takeUnless { isPrivateAppPath(context, it) }?.let { return it }
                     }
                 }
             }
@@ -1122,30 +1194,24 @@ fun resolvePhysicalPath(context: Context, uri: Uri): String? {
     }
 
     // 3. MediaStore content URIs or any ContentProvider supporting _data / RELATIVE_PATH
-    queryDataColumn(context, uri)?.let { return it }
+    queryDataColumn(context, uri)?.takeUnless { isPrivateAppPath(context, it) }?.let { return it }
 
-    // 4. FileProvider known path aliases
+    // 4. FileProvider known path aliases (never resolve external URIs into our private dataDir/filesDir)
     if (decodedPath.contains("/external_files/")) {
         val rel = decodedPath.substringAfter("/external_files/").removePrefix("/")
         val path = "/storage/emulated/0/$rel"
-        if (File(path).exists() || path.isNotBlank()) return path
+        if (!isPrivateAppPath(context, path) && (File(path).exists() || path.isNotBlank())) return path
     }
     if (decodedPath.contains("/root_files/") || decodedPath.contains("/root/")) {
         val rel = if (decodedPath.contains("/root_files/")) decodedPath.substringAfter("/root_files/")
                   else decodedPath.substringAfter("/root/")
         val path = "/${rel.removePrefix("/")}"
-        if (File(path).exists()) return path
-    }
-    if (decodedPath.contains("/internal_files/") || decodedPath.contains("/files/")) {
-        val rel = if (decodedPath.contains("/internal_files/")) decodedPath.substringAfter("/internal_files/")
-                  else decodedPath.substringAfter("/files/")
-        val path = "${context.filesDir.absolutePath}/${rel.removePrefix("/")}"
-        if (File(path).exists()) return path
+        if (!isPrivateAppPath(context, path) && File(path).exists()) return path
     }
 
     // 5. Fallback extractStoragePath without requiring File.exists()
-    extractStoragePath(decodedUriString)?.let { return it }
-    extractStoragePath(decodedPath)?.let { return it }
+    extractStoragePath(decodedUriString)?.takeUnless { isPrivateAppPath(context, it) }?.let { return it }
+    extractStoragePath(decodedPath)?.takeUnless { isPrivateAppPath(context, it) }?.let { return it }
 
     return null
 }
@@ -1310,11 +1376,14 @@ private val EXTERNAL_SIBLING_VIDEO_EXTS = setOf(
  * inside a `.nomedia` or hidden directory not indexed in MediaStore) so the user can swipe
  * through adjacent files in the viewer.
  */
-fun loadSiblingMediaForExternalFile(current: MediaImage): List<MediaImage> {
+fun loadSiblingMediaForExternalFile(current: MediaImage, context: Context? = null): List<MediaImage> {
     val currentPath = current.path
     if (currentPath.isBlank() || !currentPath.startsWith("/")) return listOf(current)
     if (currentPath.contains("/cache/", ignoreCase = true)) return listOf(current)
-    val currentFile = File(currentPath)
+    if (context != null && isPrivateAppPath(context, currentPath)) return listOf(current)
+    val canonical = runCatching { File(currentPath).canonicalPath }.getOrNull() ?: return listOf(current)
+    if (canonical.startsWith("/data/user/") || canonical.startsWith("/data/data/")) return listOf(current)
+    val currentFile = File(canonical)
     val parent = currentFile.parentFile ?: return listOf(current)
     if (!parent.exists() || !parent.isDirectory || !parent.canRead()) return listOf(current)
     val children = runCatching { parent.listFiles() }.getOrNull() ?: return listOf(current)

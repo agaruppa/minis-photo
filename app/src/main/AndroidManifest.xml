@@ -88,7 +88,7 @@
 
     <application
         android:name=".MinisPhotoApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:appCategory="image"
@@ -121,10 +121,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="com.android.camera.action.REVIEW" />
-                <action android:name="android.provider.MediaStore.ACTION_REVIEW" />
-                <action android:name="android.provider.MediaStore.ACTION_REVIEW_SECURE" />
+                <action android:name="android.provider.action.REVIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
                 <data android:mimeType="image/*" />
                 <data android:mimeType="image/avif" />
                 <data android:mimeType="image/avif-sequence" />
@@ -132,8 +130,7 @@
             </intent-filter>
             <intent-filter>
                 <action android:name="com.android.camera.action.REVIEW" />
-                <action android:name="android.provider.MediaStore.ACTION_REVIEW" />
-                <action android:name="android.provider.MediaStore.ACTION_REVIEW_SECURE" />
+                <action android:name="android.provider.action.REVIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
                 <data android:scheme="file" />
@@ -141,7 +138,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="com.android.camera.action.REVIEW" />
-                <action android:name="android.provider.MediaStore.ACTION_REVIEW" />
+                <action android:name="android.provider.action.REVIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="vnd.android.cursor.dir/image" />
                 <data android:mimeType="vnd.android.cursor.dir/video" />
@@ -189,8 +186,13 @@
         </activity>
         <receiver android:name=".MemoriesReceiver" android:exported="false" />
         <receiver android:name=".data.AutoBackupReceiver" android:exported="false" />
-        <receiver android:name=".BootReceiver" android:exported="false">
-            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
         </receiver>
         <receiver android:name=".MinisPhotoWidget" android:exported="true">
             <intent-filter>

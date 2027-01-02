@@ -296,18 +296,24 @@ internal fun GalleryApp(
             val (request, callback) = reqAndCb
             coroutineScope.launch {
                 val uri = canonicalMediaUri(context, media)
-                withContext(Dispatchers.IO) {
-                    saveExifToMedia(context, uri, media.path, request)
-                    if (media.id > 0 && uri.toString().startsWith("content://media/")) {
-                        runCatching { context.contentResolver.update(uri, values, null, null) }
+                val savedOk = withContext(Dispatchers.IO) {
+                    val exifOk = runCatching { saveExifToMedia(context, uri, media.path, request) }.getOrDefault(false)
+                    val msOk = if (media.id > 0 && uri.toString().startsWith("content://media/")) {
+                        runCatching { context.contentResolver.update(uri, values, null, null) > 0 }.getOrDefault(false)
+                    } else false
+                    exifOk || msOk
+                }
+                if (savedOk) {
+                    if (media.path.isNotBlank() && !media.path.startsWith(context.filesDir.absolutePath)) {
+                        android.media.MediaScannerConnection.scanFile(context, arrayOf(media.path), null, null)
                     }
+                    val updated = viewModel.updateMediaMetadata(media, request)
+                    callback?.invoke(updated)
+                    Toast.makeText(context, R.string.toast_metadata_updated, Toast.LENGTH_SHORT).show()
+                } else {
+                    callback?.invoke(null)
+                    Toast.makeText(context, R.string.toast_could_not_request_metadata, Toast.LENGTH_LONG).show()
                 }
-                if (media.path.isNotBlank() && !media.path.startsWith(context.filesDir.absolutePath)) {
-                    android.media.MediaScannerConnection.scanFile(context, arrayOf(media.path), null, null)
-                }
-                val updated = viewModel.updateMediaMetadata(media, request)
-                callback?.invoke(updated)
-                Toast.makeText(context, R.string.toast_metadata_updated, Toast.LENGTH_SHORT).show()
             }
         } else {
             pending?.third?.second?.invoke(null)
@@ -320,11 +326,37 @@ internal fun GalleryApp(
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentShowHiddenItems by androidx.compose.runtime.rememberUpdatedState(settings.showHiddenItems)
+    val currentAppLockActive by androidx.compose.runtime.rememberUpdatedState(settings.appLockEnabled && settings.hasPin)
+    DisposableEffect(hostActivity, settings.appLockEnabled, settings.hasPin) {
+        val requireSecure = settings.appLockEnabled && settings.hasPin
+        if (requireSecure) {
+            hostActivity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            if (Build.VERSION.SDK_INT >= 33) {
+                runCatching { hostActivity?.setRecentsScreenshotEnabled(false) }
+            }
+        } else {
+            if (Build.VERSION.SDK_INT >= 33) {
+                runCatching { hostActivity?.setRecentsScreenshotEnabled(true) }
+            }
+        }
+        onDispose {
+            if (requireSecure) {
+                hostActivity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 if (!isVaultAuthInProgress) {
-                    lockedAuthorized = false
+                    if (lockedAuthorized) {
+                        lockedAuthorized = false
+                        coroutineScope.launch(Dispatchers.IO) { clearSharedMediaCache(context) }
+                    }
+                    if (currentAppLockActive) {
+                        isAppUnlocked = false
+                        isSessionAppUnlocked = false
+                    }
                 }
                 viewModel.flushPendingAutoBackup()
             } else if (event == Lifecycle.Event.ON_RESUME) {
@@ -542,7 +574,26 @@ internal fun GalleryApp(
         }
     }
 
-    if (!permitted) {
+    val requiresAppLock = settings.appLockEnabled && settings.hasPin && !isAppUnlocked
+
+    if (requiresAppLock) {
+        AppLockScreen(
+            isPicker = onPick != null,
+            biometricsEnabled = settings.appLockBiometricsEnabled,
+            expectedPinLength = settings.appLockPinLength,
+            onVerifyPin = { pin -> settingsPreferences.verifyPin(pin, recordFailure = true) },
+            onVerifyPinSilent = { pin -> settingsPreferences.verifyPin(pin, recordFailure = false) },
+            pinLockoutRemainingMs = { settingsPreferences.pinLockoutRemainingMs() },
+            onResetLock = {
+                settingsPreferences.removePin()
+                Toast.makeText(context, R.string.app_lock_reset_success, Toast.LENGTH_LONG).show()
+            },
+            onUnlocked = {
+                isSessionAppUnlocked = true
+                isAppUnlocked = true
+            }
+        )
+    } else if (!permitted) {
         if (standaloneEditorMedia != null) {
             EditorScreen(
                 standaloneEditorMedia!!,
@@ -658,7 +709,9 @@ internal fun GalleryApp(
                 AppLockScreen(
                     isPicker = onPick != null,
                     biometricsEnabled = settings.appLockBiometricsEnabled,
-                    onVerifyPin = { pin -> settingsPreferences.verifyPin(pin) },
+                    expectedPinLength = settings.appLockPinLength,
+                    onVerifyPin = { pin -> settingsPreferences.verifyPin(pin, recordFailure = true) },
+                    onVerifyPinSilent = { pin -> settingsPreferences.verifyPin(pin, recordFailure = false) },
                     pinLockoutRemainingMs = { settingsPreferences.pinLockoutRemainingMs() },
                     onResetLock = {
                         settingsPreferences.removePin()
@@ -1066,7 +1119,14 @@ internal fun GalleryApp(
                             } else {
                                 val keyguard = context.getSystemService(KeyguardManager::class.java)
                                 if (keyguard == null || !keyguard.isDeviceSecure) {
-                                    lockedAuthorized = true
+                                    if (settings.hasPin) {
+                                        // Do not fail-open when an AppLock PIN exists: require re-unlocking via AppLock.
+                                        isAppUnlocked = false
+                                        isSessionAppUnlocked = false
+                                        lockedAuthorized = false
+                                    } else {
+                                        lockedAuthorized = true
+                                    }
                                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                     val title = context.getString(R.string.vault_unlock_title)
                                     val subtitle = context.getString(R.string.vault_unlock_subtitle)
@@ -1557,37 +1617,60 @@ internal fun GalleryApp(
 
                             coroutineScope.launch {
                             val uri = canonicalMediaUri(context, media)
+                            var securityErr: SecurityException? = null
                             val directSaved = withContext(Dispatchers.IO) {
-                                runCatching {
+                                try {
                                     saveExifToMedia(context, uri, media.path, request)
-                                }.getOrDefault(false)
+                                } catch (se: SecurityException) {
+                                    securityErr = se
+                                    false
+                                } catch (_: Throwable) {
+                                    false
+                                }
                             }
 
-                            val mediaStoreUpdated = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    if (media.id > 0 && uri.toString().startsWith("content://media/")) {
-                                        context.contentResolver.update(uri, values, null, null) > 0
-                                    } else false
-                                }.getOrDefault(false)
-                            }
+                            val mediaStoreUpdated = if (securityErr == null) {
+                                withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        if (media.id > 0 && uri.toString().startsWith("content://media/")) {
+                                            context.contentResolver.update(uri, values, null, null) > 0
+                                        } else false
+                                    }.getOrDefault(false)
+                                }
+                            } else false
 
-                            if (directSaved || mediaStoreUpdated) {
+                            val needsExifWrite = request.stripAllExif || request.removeGps ||
+                                request.latitude != null || request.userComment != null ||
+                                request.artist != null || request.copyright != null ||
+                                request.cameraMake != null || request.cameraModel != null ||
+                                request.iso != null || request.fNumber != null ||
+                                request.exposureTime != null || request.focalLength != null
+                            val succeeded = if (needsExifWrite) directSaved else (directSaved || mediaStoreUpdated)
+
+                            if (succeeded) {
                                 if (media.path.isNotBlank() && !media.path.startsWith(context.filesDir.absolutePath)) {
                                     android.media.MediaScannerConnection.scanFile(context, arrayOf(media.path), null, null)
                                 }
                                 val updated = viewModel.updateMediaMetadata(media, request)
                                 callback(updated)
                                 Toast.makeText(context, R.string.toast_metadata_updated, Toast.LENGTH_SHORT).show()
-                            } else if (Build.VERSION.SDK_INT >= 30) {
+                            } else if (Build.VERSION.SDK_INT >= 30 && uri.toString().startsWith("content://media/")) {
                                 runCatching {
-                                    if (!uri.toString().startsWith("content://media/")) {
-                                        error("Non-MediaStore URI cannot request write permission: $uri")
-                                    }
                                     pendingMetadata = Triple(media, values, Pair(request, callback))
                                     val writeReq = MediaStore.createWriteRequest(context.contentResolver, listOf(uri))
                                     metadataWriteLauncher.launch(IntentSenderRequest.Builder(writeReq.intentSender).build())
                                 }.onFailure { e ->
                                     android.util.Log.e("MinisPhoto", "Failed to create write request for metadata", e)
+                                    pendingMetadata = null
+                                    callback(null)
+                                    Toast.makeText(context, context.getString(R.string.toast_could_not_request_metadata), Toast.LENGTH_LONG).show()
+                                }
+                            } else if (Build.VERSION.SDK_INT == 29 && securityErr is android.app.RecoverableSecurityException) {
+                                runCatching {
+                                    pendingMetadata = Triple(media, values, Pair(request, callback))
+                                    val sender = (securityErr as android.app.RecoverableSecurityException).userAction.actionIntent.intentSender
+                                    metadataWriteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                                }.onFailure {
                                     pendingMetadata = null
                                     callback(null)
                                     Toast.makeText(context, context.getString(R.string.toast_could_not_request_metadata), Toast.LENGTH_LONG).show()

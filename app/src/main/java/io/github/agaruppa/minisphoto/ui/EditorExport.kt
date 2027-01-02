@@ -200,15 +200,43 @@ private fun isOnPrimaryStorage(file: File): Boolean {
     return path == primaryRoot || path.startsWith("$primaryRoot/")
 }
 
+private enum class DirectWriteResult { OK, PERMISSION_OR_PATH_FALLBACK, FATAL_IO }
+
+private fun isPermissionOrPathError(error: Throwable): Boolean {
+    if (error is SecurityException || error is java.nio.file.AccessDeniedException || error is java.io.FileNotFoundException) {
+        return true
+    }
+    var cur: Throwable? = error
+    while (cur != null) {
+        if (cur is android.system.ErrnoException) {
+            return cur.errno == android.system.OsConstants.EACCES ||
+                cur.errno == android.system.OsConstants.EPERM ||
+                cur.errno == android.system.OsConstants.EROFS ||
+                cur.errno == android.system.OsConstants.ENOENT ||
+                cur.errno == android.system.OsConstants.ENAMETOOLONG
+        }
+        val msg = cur.message.orEmpty()
+        if (msg.contains("ENOSPC", ignoreCase = true) || msg.contains("No space left", ignoreCase = true)) {
+            return false
+        }
+        if (msg.contains("EACCES", ignoreCase = true) || msg.contains("Permission denied", ignoreCase = true)) {
+            return true
+        }
+        cur = cur.cause
+    }
+    return false
+}
+
 /**
  * Atomic in-place overwrite: bytes go to a hidden sibling temp file, EXIF is applied there, then
  * the temp file is moved over the original. A failure at any step leaves the original untouched.
- * Returns false when the swap did not happen (the caller then falls back to the MediaStore URI).
+ * Distinguishes permission/path errors (safe to fall back to MediaStore URI consent) from fatal
+ * I/O errors such as ENOSPC where falling back to an unatomic OutputStream would destroy the original.
  */
-private fun writeViaTempFile(targetFile: File, bytes: ByteArray, tags: Map<String, String>): Boolean {
-    val parent = targetFile.absoluteFile.parentFile ?: return false
+private fun writeViaTempFile(targetFile: File, bytes: ByteArray, tags: Map<String, String>): DirectWriteResult {
+    val parent = targetFile.absoluteFile.parentFile ?: return DirectWriteResult.PERMISSION_OR_PATH_FALLBACK
     val tempFile = File(parent, ".${targetFile.name}.minisphoto_tmp")
-    return runCatching {
+    return try {
         tempFile.writeBytes(bytes)
         applyExifToFile(tempFile, tags)
         java.nio.file.Files.move(
@@ -216,11 +244,24 @@ private fun writeViaTempFile(targetFile: File, bytes: ByteArray, tags: Map<Strin
             targetFile.toPath(),
             java.nio.file.StandardCopyOption.REPLACE_EXISTING
         )
-        true
-    }.getOrElse { error ->
+        DirectWriteResult.OK
+    } catch (error: Throwable) {
+        if (error is kotlinx.coroutines.CancellationException) throw error
         android.util.Log.w("MinisPhoto", "editor: direct overwrite of ${targetFile.name} failed", error)
         runCatching { tempFile.delete() }
-        false
+        if (isPermissionOrPathError(error)) DirectWriteResult.PERMISSION_OR_PATH_FALLBACK else DirectWriteResult.FATAL_IO
+    }
+}
+
+private fun openTruncatingOutputStream(context: Context, uri: Uri): java.io.OutputStream? {
+    return try {
+        context.contentResolver.openOutputStream(uri, "wt")
+    } catch (se: SecurityException) {
+        throw se
+    } catch (_: IllegalArgumentException) {
+        context.contentResolver.openOutputStream(uri, "w")
+    } catch (_: UnsupportedOperationException) {
+        context.contentResolver.openOutputStream(uri, "w")
     }
 }
 
@@ -527,60 +568,52 @@ internal suspend fun performOverwriteWrite(
     format: ExportFormat,
     tags: Map<String, String>
 ): Boolean = withContext(Dispatchers.IO) {
-    val isFile = image.uri.scheme == "file" || image.path.startsWith(context.filesDir.absolutePath)
-    if (isFile) {
+    val isInternalAppFile = image.path.isNotBlank() && (
+        image.path.startsWith(context.filesDir.absolutePath) ||
+            image.path.startsWith(context.cacheDir.absolutePath)
+    )
+    var finalSizeBytes = bytes.size.toLong()
+    val decodedBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodedBounds) }
+    if (isInternalAppFile) {
         val targetFile = File(image.path)
-        val parent = targetFile.absoluteFile.parentFile ?: return@withContext false
-        parent.mkdirs()
-        // Stage the write in a sibling temp file so a process kill mid-write cannot truncate the original.
-        val tempFile = File(parent, ".${targetFile.name}.minisphoto_tmp")
-        val written = runCatching {
-            tempFile.writeBytes(bytes)
-            applyExifToFile(tempFile, tags)
-            java.nio.file.Files.move(
-                tempFile.toPath(),
-                targetFile.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING
-            )
-            true
-        }.getOrElse {
-            runCatching { tempFile.delete() }
-            false
+        targetFile.absoluteFile.parentFile?.mkdirs()
+        if (writeViaTempFile(targetFile, bytes, tags) != DirectWriteResult.OK) {
+            return@withContext false
         }
-        if (!written) return@withContext false
+        finalSizeBytes = targetFile.length().takeIf { it > 0L } ?: finalSizeBytes
     } else {
         val targetUri = canonicalMediaUri(context, image)
         val targetFile = image.path.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.exists() }
-        // Atomic swap through a sibling temp file needs direct filesystem access to the primary
-        // volume (MANAGE_EXTERNAL_STORAGE / WRITE_EXTERNAL_STORAGE); MANAGE does not cover an SD
-        // card. Everywhere else the only writable target is the MediaStore URI, and that path must
-        // keep throwing SecurityException: EditorScreen catches it, asks for
-        // MediaStore.createWriteRequest consent and retries. The retry arrives here again with the
-        // same hasWriteAccess answer (consent is per item, not a storage permission), so it takes
-        // the URI branch again and this time openOutputStream succeeds. A direct write that still
-        // fails (EACCES, stale path, read-only dir) falls through to the same URI branch instead
-        // of dead-ending in "could not save".
-        val writtenDirectly = targetFile != null &&
+        val directResult = if (targetFile != null &&
             isOnPrimaryStorage(targetFile) &&
-            StorageAccess.hasWriteAccess(context) &&
+            StorageAccess.hasWriteAccess(context)
+        ) {
             writeViaTempFile(targetFile, bytes, tags)
-        if (!writtenDirectly) {
-            val written = context.contentResolver.openOutputStream(targetUri)?.use { out ->
-                out.write(bytes)
-                true
-            } ?: false
-
-            if (!written) return@withContext false
-
-            if (tags.isNotEmpty()) {
-                runCatching {
-                    context.contentResolver.openFileDescriptor(targetUri, "rw")?.use { pfd ->
-                        val dstExif = ExifInterface(pfd.fileDescriptor)
-                        applyExifTags(dstExif, tags)
-                        dstExif.saveAttributes()
-                    }
-                }.onFailure { error ->
-                    android.util.Log.w("MinisPhoto", "editor: EXIF write to $targetUri failed", error)
+        } else {
+            DirectWriteResult.PERMISSION_OR_PATH_FALLBACK
+        }
+        when (directResult) {
+            DirectWriteResult.OK -> {
+                finalSizeBytes = targetFile?.length()?.takeIf { it > 0L } ?: finalSizeBytes
+            }
+            DirectWriteResult.FATAL_IO -> return@withContext false
+            DirectWriteResult.PERMISSION_OR_PATH_FALLBACK -> {
+                // Stage bytes + EXIF in local cacheDir first so the MediaStore URI write is a single
+                // truncating pass ("wt") and EXIF never fails mid-write on FUSE/SD cards.
+                val staged = File.createTempFile("editor_stage_", ".${format.extension}", context.cacheDir)
+                try {
+                    staged.writeBytes(bytes)
+                    applyExifToFile(staged, tags)
+                    finalSizeBytes = staged.length().takeIf { it > 0L } ?: finalSizeBytes
+                    val written = openTruncatingOutputStream(context, targetUri)?.use { out ->
+                        staged.inputStream().use { input -> input.copyTo(out) }
+                        out.flush()
+                        true
+                    } ?: false
+                    if (!written) return@withContext false
+                } finally {
+                    runCatching { staged.delete() }
                 }
             }
         }
@@ -601,8 +634,14 @@ internal suspend fun performOverwriteWrite(
     if (targetUri != null) {
         val updateValues = ContentValues().apply {
             put(MediaStore.Images.Media.DATE_MODIFIED, nowSec)
-            put(MediaStore.Images.Media.SIZE, bytes.size.toLong())
+            put(MediaStore.Images.Media.SIZE, finalSizeBytes)
             put(MediaStore.Images.Media.MIME_TYPE, format.mimeType)
+            // Exported pixels are already baked upright (ORIENTATION_NORMAL).
+            put(MediaStore.Images.Media.ORIENTATION, 0)
+            if (decodedBounds.outWidth > 0 && decodedBounds.outHeight > 0) {
+                put(MediaStore.Images.Media.WIDTH, decodedBounds.outWidth)
+                put(MediaStore.Images.Media.HEIGHT, decodedBounds.outHeight)
+            }
             preservedTakenMs?.let { put(MediaStore.Images.Media.DATE_TAKEN, it) }
             put(MediaStore.Images.Media.DATE_ADDED, preservedAddedSec)
         }
@@ -637,25 +676,62 @@ internal suspend fun performOverwriteWrite(
 private fun renderBrushes(target: Bitmap, strokes: List<BrushStroke>, crop: RectF) {
     if (strokes.isEmpty()) return
     val canvas = Canvas(target)
-    strokes.forEach { stroke ->
-        if (stroke.shape != ShapeType.NONE && stroke.points.size >= 2) {
-            val p1 = stroke.points.first()
-            val p2 = stroke.points.last()
-            val x1 = (p1.x - crop.left) / crop.width() * target.width
-            val y1 = (p1.y - crop.top) / crop.height() * target.height
-            val x2 = (p2.x - crop.left) / crop.width() * target.width
-            val y2 = (p2.y - crop.top) / crop.height() * target.height
-            val strokeWidth = stroke.radius / crop.width() * target.width
-            renderShape(canvas, stroke, x1, y1, x2, y2, strokeWidth)
-            return@forEach
-        }
-        if (stroke.effect == BrushEffect.COLOR) {
+    val fullWidthRef = target.width / crop.width().coerceAtLeast(0.05f)
+    val hasPrivacyStroke = strokes.any { it.shape == ShapeType.NONE && (it.effect == BrushEffect.PIXELATE || it.effect == BrushEffect.BLUR) }
+    val baseSnapshot = if (hasPrivacyStroke) target.copy(Bitmap.Config.ARGB_8888, false) else null
+    val effectCache = HashMap<Pair<BrushEffect, Int>, Bitmap>()
+    try {
+        strokes.forEach { stroke ->
+            if (stroke.shape != ShapeType.NONE && stroke.points.size >= 2) {
+                val p1 = stroke.points.first()
+                val p2 = stroke.points.last()
+                val x1 = (p1.x - crop.left) / crop.width() * target.width
+                val y1 = (p1.y - crop.top) / crop.height() * target.height
+                val x2 = (p2.x - crop.left) / crop.width() * target.width
+                val y2 = (p2.y - crop.top) / crop.height() * target.height
+                val strokeWidth = stroke.radius / crop.width() * target.width
+                renderShape(canvas, stroke, x1, y1, x2, y2, strokeWidth)
+                return@forEach
+            }
+            if (stroke.effect == BrushEffect.COLOR) {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeCap = Paint.Cap.ROUND
+                    strokeJoin = Paint.Join.ROUND
+                    strokeWidth = stroke.radius / crop.width() * target.width
+                    color = stroke.color
+                }
+                val path = Path()
+                var visible = false
+                stroke.points.forEach { point ->
+                    val x = (point.x - crop.left) / crop.width() * target.width
+                    val y = (point.y - crop.top) / crop.height() * target.height
+                    if (!visible) {
+                        path.moveTo(x, y)
+                        path.lineTo(x + .1f, y + .1f)
+                        visible = true
+                    } else {
+                        path.lineTo(x, y)
+                    }
+                }
+                canvas.drawPath(path, paint)
+                return@forEach
+            }
+            val effectSource = baseSnapshot ?: target
+            val effect = effectCache.getOrPut(stroke.effect to stroke.strength) {
+                if (stroke.effect == BrushEffect.PIXELATE) {
+                    createPixelatedBitmap(effectSource, stroke.strength, fullWidthRef)
+                } else {
+                    createBlurredBitmap(effectSource, stroke.strength, fullWidthRef)
+                }
+            }
+            val shader = BitmapShader(effect, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
                 strokeWidth = stroke.radius / crop.width() * target.width
-                color = stroke.color
+                this.shader = shader
             }
             val path = Path()
             var visible = false
@@ -671,33 +747,10 @@ private fun renderBrushes(target: Bitmap, strokes: List<BrushStroke>, crop: Rect
                 }
             }
             canvas.drawPath(path, paint)
-            return@forEach
         }
-        val effect = if (stroke.effect == BrushEffect.PIXELATE) createPixelatedBitmap(target, stroke.strength)
-        else createBlurredBitmap(target, stroke.strength)
-        val shader = BitmapShader(effect, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-            strokeWidth = stroke.radius / crop.width() * target.width
-            this.shader = shader
-        }
-        val path = Path()
-        var visible = false
-        stroke.points.forEach { point ->
-            val x = (point.x - crop.left) / crop.width() * target.width
-            val y = (point.y - crop.top) / crop.height() * target.height
-            if (!visible) {
-                path.moveTo(x, y)
-                path.lineTo(x + .1f, y + .1f)
-                visible = true
-            } else {
-                path.lineTo(x, y)
-            }
-        }
-        canvas.drawPath(path, paint)
-        effect.recycle()
+    } finally {
+        effectCache.values.forEach { if (!it.isRecycled) it.recycle() }
+        baseSnapshot?.let { if (!it.isRecycled) it.recycle() }
     }
 }
 

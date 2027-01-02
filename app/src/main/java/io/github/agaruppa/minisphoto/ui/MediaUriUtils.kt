@@ -24,7 +24,7 @@ internal fun resolveVolumeName(path: String): String {
         if (parts.size > 2) {
             val candidate = parts[2]
             if (candidate != "emulated" && candidate != "self") {
-                return candidate
+                return candidate.lowercase(java.util.Locale.ROOT)
             }
         }
     }
@@ -140,30 +140,86 @@ internal fun startShareChooser(context: android.content.Context, target: Intent)
     }
 }
 
+internal fun clearSharedMediaCache(context: android.content.Context) {
+    val cacheDir = File(context.cacheDir, "shared_media")
+    if (cacheDir.exists()) {
+        cacheDir.listFiles()?.forEach { runCatching { it.delete() } }
+    }
+}
+
+private fun copyToSharedCacheUri(context: android.content.Context, item: MediaImage): Uri? {
+    val srcFile = File(item.path)
+    if (!srcFile.exists() || !srcFile.canRead()) return null
+    val cacheDir = File(context.cacheDir, "shared_media").apply { mkdirs() }
+    val extension = item.name.substringAfterLast('.', "").ifBlank {
+        srcFile.extension.ifBlank { if (item.isVideo) "mp4" else "jpg" }
+    }
+    val tempFile = runCatching {
+        File.createTempFile("share_${item.id}_", ".$extension", cacheDir)
+    }.getOrNull() ?: return null
+    val copied = runCatching {
+        srcFile.inputStream().use { input ->
+            tempFile.outputStream().use { output -> input.copyTo(output) }
+        }
+        tempFile.length() > 0L
+    }.getOrDefault(false)
+    if (!copied) {
+        tempFile.delete()
+        return null
+    }
+    return runCatching {
+        androidx.core.content.FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            tempFile
+        )
+    }.getOrElse {
+        tempFile.delete()
+        null
+    }
+}
+
 internal fun getShareUri(context: android.content.Context, item: MediaImage): Uri {
-    return if (item.path.startsWith(context.filesDir.absolutePath) || item.uri.scheme == "file") {
-        runCatching {
+    val isPrivateFile = item.path.isNotBlank() && item.path.startsWith(context.filesDir.absolutePath)
+    if (isPrivateFile) {
+        // Never grant direct FileProvider URI pointing inside filesDir/vault: always share via cache copy.
+        return copyToSharedCacheUri(context, item) ?: runCatching {
             androidx.core.content.FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",
                 java.io.File(item.path)
             )
         }.getOrElse { item.uri }
-    } else {
-        item.uri
     }
+    if (item.uri.scheme == "file") {
+        // Prefer MediaStore content:// URI when available (works for SD cards without FileUriExposedException).
+        val mediaUri = canonicalMediaUri(context, item)
+        if (mediaUri.scheme == "content") return mediaUri
+        // Fall back to FileProvider on direct file if configured, else copy into shared_media cache.
+        return runCatching {
+            androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                java.io.File(item.path)
+            )
+        }.getOrElse {
+            copyToSharedCacheUri(context, item) ?: item.uri
+        }
+    }
+    return item.uri
 }
 
 /**
- * Volume root of a MediaStore-style path: `/storage/emulated/0` for internal storage,
- * `/storage/XXXX-XXXX` for an SD card / USB volume. `null` when the path is not under `/storage`.
+ * Volume root of a MediaStore-style path: `/storage/emulated/0` (or `/sdcard`, `/storage/self/primary`)
+ * for internal storage, `/storage/XXXX-XXXX` for an SD card / USB volume. `null` when outside storage.
  */
-private fun storageRootOf(path: String): String? {
-    if (!path.startsWith("/storage/")) return null
-    val parts = path.split('/')
-    if (parts.size < 4) return null
+internal fun storageRootOf(path: String): String? {
+    val clean = path.trim().trimEnd('/')
+    if (clean == "/sdcard" || clean.startsWith("/sdcard/")) return "/sdcard"
+    if (!clean.startsWith("/storage/")) return null
+    val parts = clean.split('/')
+    if (parts.size < 3) return null
     val volume = parts[2]
-    // /storage/emulated/<user> has an extra segment compared to /storage/<VOLUME_ID>.
     val rootSegments = if (volume == "emulated" || volume == "self") 4 else 3
     if (parts.size < rootSegments) return null
     return parts.subList(0, rootSegments).joinToString("/")
@@ -172,7 +228,7 @@ private fun storageRootOf(path: String): String? {
 internal fun isPathExcluded(mediaPath: String, excludedFolders: Set<String>): Boolean {
     if (excludedFolders.isEmpty() || mediaPath.isBlank()) return false
     val normalizedMedia = mediaPath.trim().trimEnd('/')
-    // Path relative to its storage volume root, so the same folder on the SD card matches too.
+    // Path relative to its storage volume root, so the same folder on the SD card / /sdcard alias matches too.
     val root = storageRootOf(normalizedMedia)
     val mediaRelative = if (root != null) normalizedMedia.removePrefix(root).trimStart('/') else normalizedMedia.trimStart('/')
     for (raw in excludedFolders) {
@@ -181,10 +237,16 @@ internal fun isPathExcluded(mediaPath: String, excludedFolders: Set<String>): Bo
         if (normalizedMedia.equals(clean, ignoreCase = true) || normalizedMedia.startsWith("$clean/", ignoreCase = true)) {
             return true
         }
-        // "/Pictures/Screenshots" is relative to a storage root; "Pictures/Screenshots" too.
-        // Compare whole path segments only: a folder that merely ends with the same tail
-        // (/storage/emulated/0/MyPictures/Screenshots) must not be filtered out.
-        val rel = clean.removePrefix("/")
+        val cleanRoot = storageRootOf(clean)
+        val rel = if (cleanRoot != null) {
+            // If entry is a full path with volume root, compare against same-volume alias or storage-relative path
+            // only when volume types match (internal aliases /storage/emulated/0 <-> /sdcard <-> /storage/self/primary).
+            val mediaIsInternal = root != null && (root == "/sdcard" || root.startsWith("/storage/emulated/") || root == "/storage/self/primary")
+            val cleanIsInternal = cleanRoot == "/sdcard" || cleanRoot.startsWith("/storage/emulated/") || cleanRoot == "/storage/self/primary"
+            if (mediaIsInternal && cleanIsInternal) clean.removePrefix(cleanRoot).trimStart('/') else ""
+        } else {
+            clean.removePrefix("/")
+        }
         if (rel.isBlank()) continue
         if (mediaRelative.equals(rel, ignoreCase = true) || mediaRelative.startsWith("$rel/", ignoreCase = true)) {
             return true
@@ -413,11 +475,13 @@ private fun shareVideo(
         }
     }.getOrDefault(false)
 
-    if (!stripped && tempFile.length() > 0) {
+    if (!stripped) {
+        tempFile.delete()
         android.util.Log.w(
             "MinisPhoto",
-            "share: metadata strip failed for video ${item.name}, sharing unstripped copy"
+            "share: metadata strip failed for video ${item.name}, falling back to original share URI"
         )
+        return getShareUri(context, item)
     }
     if (tempFile.length() <= 0) {
         tempFile.delete()

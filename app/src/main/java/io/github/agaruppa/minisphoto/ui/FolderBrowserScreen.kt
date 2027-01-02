@@ -234,30 +234,37 @@ fun FolderBrowserScreen(
     fun executeFolderOp(op: FolderOp, targetDir: File, paths: List<String>) {
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
-                moveOrCopyPaths(paths, targetDir, op == FolderOp.MOVE)
+                val preScanFiles = collectRealFilePaths(paths)
+                val opOutcome = moveOrCopyPaths(paths, targetDir, op == FolderOp.MOVE)
+                val postScanFiles = collectRealFilePaths(opOutcome.newPaths + opOutcome.orphanPaths)
+                Triple(opOutcome, preScanFiles, postScanFiles)
             }
-            if (outcome.newPaths.isNotEmpty() || outcome.orphanPaths.isNotEmpty()) {
-                MediaScannerConnection.scanFile(
-                    context,
-                    (paths + outcome.newPaths + outcome.orphanPaths).toTypedArray(),
-                    null,
-                    null
-                )
+            val (opOutcome, preScanFiles, postScanFiles) = outcome
+            if (opOutcome.newPaths.isNotEmpty() || opOutcome.orphanPaths.isNotEmpty()) {
+                val allToScan = (preScanFiles + postScanFiles).distinct()
+                if (allToScan.isNotEmpty()) {
+                    MediaScannerConnection.scanFile(
+                        context,
+                        allToScan.toTypedArray(),
+                        null,
+                        null
+                    )
+                }
             }
-            if (outcome.newPaths.isNotEmpty()) {
+            if (opOutcome.newPaths.isNotEmpty()) {
                 Toast.makeText(
                     context,
                     context.getString(
                         if (op == FolderOp.MOVE) R.string.toast_folder_moved_count else R.string.toast_folder_copied_count,
-                        outcome.newPaths.size
+                        opOutcome.newPaths.size
                     ),
                     Toast.LENGTH_SHORT
                 ).show()
             }
-            if (outcome.orphanPaths.isNotEmpty()) {
+            if (opOutcome.orphanPaths.isNotEmpty()) {
                 Toast.makeText(context, R.string.toast_folder_move_original_left, Toast.LENGTH_LONG).show()
             }
-            if (outcome.failedCount > 0) notifyOpFailure(outcome)
+            if (opOutcome.failedCount > 0) notifyOpFailure(opOutcome)
             selectedPaths = emptySet()
             reloadNonce++
         }
@@ -265,17 +272,37 @@ fun FolderBrowserScreen(
 
     fun performRename(file: File, newName: String) {
         scope.launch {
-            val renamed = withContext(Dispatchers.IO) {
-                runCatching {
-                    val parent = file.parentFile ?: return@runCatching false
-                    val destination = File(parent, newName)
-                    !destination.exists() && file.renameTo(destination)
+            val (renamed, scanPaths) = withContext(Dispatchers.IO) {
+                val parent = file.parentFile ?: return@withContext false to emptyList<String>()
+                val destination = File(parent, newName)
+                val isSameCaseInsensitive = file.name.equals(newName, ignoreCase = true) && file.name != newName
+                val oldFiles = collectRealFilePaths(listOf(file.absolutePath))
+                val ok = runCatching {
+                    if (destination.exists() && !isSameCaseInsensitive) {
+                        false
+                    } else if (isSameCaseInsensitive) {
+                        val tmp = File(parent, ".rename_tmp_${System.nanoTime()}_${file.name}")
+                        if (!file.renameTo(tmp)) false
+                        else if (tmp.renameTo(destination)) true
+                        else {
+                            tmp.renameTo(file)
+                            false
+                        }
+                    } else {
+                        file.renameTo(destination)
+                    }
                 }.getOrDefault(false)
+                if (!ok) {
+                    false to emptyList()
+                } else {
+                    val newFiles = collectRealFilePaths(listOf(destination.absolutePath))
+                    true to (oldFiles + newFiles).distinct()
+                }
             }
             if (renamed) {
-                val newFile = file.parentFile?.let { File(it, newName) }
-                val scanPaths = listOfNotNull(file.absolutePath, newFile?.absolutePath)
-                MediaScannerConnection.scanFile(context, scanPaths.toTypedArray(), null, null)
+                if (scanPaths.isNotEmpty()) {
+                    MediaScannerConnection.scanFile(context, scanPaths.toTypedArray(), null, null)
+                }
                 Toast.makeText(
                     context,
                     context.getString(R.string.toast_rename_success, newName),
@@ -302,22 +329,25 @@ fun FolderBrowserScreen(
                 var failed = 0
                 for (p in pathsToDelete) {
                     val f = File(p)
-                    if (f.isDirectory) {
-                        runCatching {
-                            f.walkTopDown().filter { it.isFile }.forEach { scannedFiles.add(it.absolutePath) }
-                        }
-                    } else {
-                        scannedFiles.add(f.absolutePath)
-                    }
+                    val filesBefore = collectRealFilePaths(listOf(p))
                     val ok = runCatching {
                         if (f.isDirectory) f.deleteRecursively() else f.delete()
                     }.getOrDefault(false)
-                    if (ok || !f.exists()) deleted.add(p) else failed++
+                    if (ok || !f.exists()) {
+                        deleted.add(p)
+                        scannedFiles.addAll(filesBefore)
+                    } else {
+                        failed++
+                        // Partial directory delete: scan files that were actually removed from disk.
+                        filesBefore.filterNotTo(scannedFiles) { File(it).exists() }
+                    }
                 }
-                DeleteOutcome(deleted, failed, scannedFiles)
+                DeleteOutcome(deleted, failed, scannedFiles.distinct())
+            }
+            if (outcome.scannedFiles.isNotEmpty()) {
+                MediaScannerConnection.scanFile(context, outcome.scannedFiles.toTypedArray(), null, null)
             }
             if (outcome.deletedPaths.isNotEmpty()) {
-                MediaScannerConnection.scanFile(context, outcome.scannedFiles.toTypedArray(), null, null)
                 Toast.makeText(
                     context,
                     context.getString(R.string.toast_folder_deleted_count, outcome.deletedPaths.size),
@@ -1160,8 +1190,12 @@ private fun moveOrCopyPaths(paths: List<String>, targetDir: File, move: Boolean)
     val targetCanonical = runCatching { targetDir.canonicalPath }.getOrNull()
     for (path in paths) {
         val src = File(path)
+        val srcCanonical = runCatching { src.canonicalPath }.getOrNull() ?: src.absolutePath
         val srcParentCanonical = runCatching { src.parentFile?.canonicalPath }.getOrNull()
+        val effectiveTargetCanonical = targetCanonical ?: targetPath
         if (!src.exists() ||
+            srcCanonical == effectiveTargetCanonical ||
+            effectiveTargetCanonical.startsWith(srcCanonical + File.separator) ||
             src.absolutePath == targetPath ||
             targetPath.startsWith(src.absolutePath + File.separator) ||
             (srcParentCanonical != null && srcParentCanonical == targetCanonical)
@@ -1191,17 +1225,25 @@ private fun moveOrCopyPaths(paths: List<String>, targetDir: File, move: Boolean)
         var denied = false
         val copied = runCatching {
             if (src.isDirectory) {
-                src.copyRecursively(dst, overwrite = false)
+                val ok = src.copyRecursively(dst, overwrite = false) { _, ioEx ->
+                    if (isAccessDenied(ioEx)) denied = true
+                    throw ioEx
+                }
+                ok && dst.exists() && treeSize(dst) >= needed
             } else {
-                src.inputStream().use { input -> dst.outputStream().use { output -> input.copyTo(output) } }
+                val expectedLen = src.length()
+                val copiedBytes = src.inputStream().use { input ->
+                    dst.outputStream().use { output -> input.copyTo(output) }
+                }
                 dst.setLastModified(src.lastModified())
+                dst.exists() && copiedBytes == expectedLen && dst.length() == expectedLen
             }
-            dst.exists()
         }.onFailure { error ->
-            denied = isAccessDenied(error)
+            if (isAccessDenied(error)) denied = true
             runCatching { dst.deleteRecursively() }
         }.getOrDefault(false)
         if (!copied) {
+            runCatching { dst.deleteRecursively() }
             if (denied) accessDeniedCount++
             failedCount++
             continue
@@ -1239,6 +1281,21 @@ private data class DeleteOutcome(
     val failedCount: Int,
     val scannedFiles: List<String>,
 )
+
+private fun collectRealFilePaths(paths: List<String>): List<String> {
+    val result = mutableListOf<String>()
+    for (p in paths) {
+        val f = File(p)
+        if (f.isDirectory) {
+            runCatching {
+                f.walkTopDown().filter { it.isFile }.forEach { result.add(it.absolutePath) }
+            }
+        } else {
+            result.add(f.absolutePath)
+        }
+    }
+    return result
+}
 
 /** Суммарный размер дерева файлов (для проверки свободного места). */
 private fun treeSize(dir: File): Long =

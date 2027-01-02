@@ -850,7 +850,7 @@ class MediaRepository(private val context: Context) {
         )
 
         val result = buildList {
-            val mediaSelection = buildString {
+            val baseMediaSelection = buildString {
                 append("(${MediaStore.Files.FileColumns.MEDIA_TYPE}=? OR ${MediaStore.Files.FileColumns.MEDIA_TYPE}=?)")
                 if (android.os.Build.VERSION.SDK_INT >= 30) {
                     if (!trashed) {
@@ -859,32 +859,41 @@ class MediaRepository(private val context: Context) {
                 } else if (android.os.Build.VERSION.SDK_INT >= 29) {
                     append(" AND ${MediaStore.MediaColumns.IS_PENDING} = 0")
                 }
-                if (!ids.isNullOrEmpty()) {
-                    append(" AND ${MediaStore.MediaColumns._ID} IN (${ids.joinToString(",") { "?" }})")
-                }
             }
-            val selectionArgs = buildList {
-                add(MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString())
-                add(MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString())
-                if (!ids.isNullOrEmpty()) {
-                    ids.forEach { add(it.toString()) }
-                }
-            }.toTypedArray()
+            val idChunks: List<List<Long>?> = if (ids.isNullOrEmpty()) {
+                listOf(null)
+            } else {
+                ids.toList().chunked(500)
+            }
             val order = "${MediaStore.Images.Media.DATE_TAKEN} DESC, ${MediaStore.Images.Media.DATE_ADDED} DESC"
 
-            for (collection in collectionsToQuery) {
-                val cursorResult = if (android.os.Build.VERSION.SDK_INT >= 30) {
-                    context.contentResolver.query(collection, projection, Bundle().apply {
-                        putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, mediaSelection)
-                        putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, selectionArgs)
-                        putString(android.content.ContentResolver.QUERY_ARG_SQL_SORT_ORDER, order)
-                        putInt(MediaStore.QUERY_ARG_MATCH_TRASHED,
-                            if (trashed) MediaStore.MATCH_ONLY else MediaStore.MATCH_EXCLUDE)
-                    }, null)
+            for (idChunk in idChunks) {
+                val mediaSelection = if (idChunk == null) {
+                    baseMediaSelection
                 } else {
-                    context.contentResolver.query(collection, projection, mediaSelection, selectionArgs, order)
+                    "$baseMediaSelection AND ${MediaStore.MediaColumns._ID} IN (${idChunk.joinToString(",") { "?" }})"
                 }
-                cursorResult?.use { cursor ->
+                val selectionArgs = buildList {
+                    add(MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString())
+                    add(MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString())
+                    idChunk?.forEach { add(it.toString()) }
+                }.toTypedArray()
+
+                for (collection in collectionsToQuery) {
+                    val cursorResult = runCatching {
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            context.contentResolver.query(collection, projection, Bundle().apply {
+                                putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, mediaSelection)
+                                putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, selectionArgs)
+                                putString(android.content.ContentResolver.QUERY_ARG_SQL_SORT_ORDER, order)
+                                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED,
+                                    if (trashed) MediaStore.MATCH_ONLY else MediaStore.MATCH_EXCLUDE)
+                            }, null)
+                        } else {
+                            context.contentResolver.query(collection, projection, mediaSelection, selectionArgs, order)
+                        }
+                    }.getOrNull()
+                    cursorResult?.use { cursor ->
                     val id = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
                     val name = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
                     val taken = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
@@ -1115,6 +1124,7 @@ class MediaRepository(private val context: Context) {
                     }
                 }
             }
+            }
         }
         val sorted = result
             .distinctBy { it.id }
@@ -1125,7 +1135,7 @@ class MediaRepository(private val context: Context) {
                 .thenByDescending { it.dateAdded }
                 .thenByDescending { it.id }
         )
-        if (!trashed) {
+        if (!trashed && ids == null) {
             val validIds = sorted.mapTo(HashSet(sorted.size)) { it.id }
             inMemoryCache.keys.retainAll(validIds)
             exifDateVerifiedIds.retainAll(validIds)
@@ -1374,7 +1384,10 @@ class MediaRepository(private val context: Context) {
         if (knownIds.isEmpty()) return@withContext emptySet()
         val found = HashSet<Long>()
         val bases = if (Build.VERSION.SDK_INT >= 29) {
-            MediaStore.getExternalVolumeNames(context).flatMap { volume ->
+            val volumes = runCatching { MediaStore.getExternalVolumeNames(context) }.getOrNull()
+                ?: return@withContext emptySet()
+            if (volumes.isEmpty()) return@withContext emptySet()
+            volumes.flatMap { volume ->
                 listOf(
                     MediaStore.Images.Media.getContentUri(volume),
                     MediaStore.Video.Media.getContentUri(volume)
@@ -1384,11 +1397,15 @@ class MediaRepository(private val context: Context) {
             listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
         }
         for (base in bases) {
-            runCatching {
-                context.contentResolver.query(base, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { cursor ->
-                    while (cursor.moveToNext()) found.add(cursor.getLong(0))
+            val ok = runCatching {
+                val cursor = context.contentResolver.query(base, arrayOf(MediaStore.MediaColumns._ID), null, null, null)
+                    ?: return@runCatching false
+                cursor.use {
+                    while (it.moveToNext()) found.add(it.getLong(0))
                 }
-            }
+                true
+            }.getOrDefault(false)
+            if (!ok) return@withContext emptySet()
         }
         knownIds.toSet() - found
     }

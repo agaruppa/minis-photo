@@ -844,7 +844,7 @@ private fun GalleryScaffoldContent(
                 } else {
                     externalMedia = resolved
                     externalMediaList = withContext(Dispatchers.IO) {
-                        io.github.agaruppa.minisphoto.data.loadSiblingMediaForExternalFile(resolved)
+                        io.github.agaruppa.minisphoto.data.loadSiblingMediaForExternalFile(resolved, context)
                     }
                     externalMediaOpenedAtMs = android.os.SystemClock.elapsedRealtime()
                     activeViewerSourceKey = "external_intent"
@@ -1192,13 +1192,29 @@ private fun GalleryScaffoldContent(
     // exactly what is on screen. Range selection is unaffected - it only adds visible ids.
     PruneSelectionEffect(activeMedia, selectedIds) { selectedIds = it }
     val isLockedActive = isVaultActive
-    DisposableEffect(isLockedActive) {
-        val window = (context as? android.app.Activity)?.window
+    val vaultDirPrefix = remember(context) { java.io.File(context.filesDir, "vault").absolutePath }
+    LaunchedEffect(lockedAuthorized) {
+        if (!lockedAuthorized) {
+            val viewerHasVault = viewerImages?.any { it.path.startsWith(vaultDirPrefix) } == true
+            val editorHasVault = editorImage?.path?.startsWith(vaultDirPrefix) == true
+            if (isVaultActive || viewerHasVault || editorHasVault) {
+                selectedId = null
+                viewerImages = null
+                editorImage = null
+                selectedIds = emptySet()
+            }
+            activeVaultMedia.forEach { ThumbnailCache.remove(it.id) }
+        }
+    }
+    DisposableEffect(isLockedActive, settings.appLockEnabled, settings.hasPin) {
+        val window = activity?.window
         if (isLockedActive) {
             window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         }
         onDispose {
-            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            if (!(settings.appLockEnabled && settings.hasPin)) {
+                window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            }
         }
     }
     fun toggleSelection(id: Long) {
