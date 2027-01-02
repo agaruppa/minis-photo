@@ -94,7 +94,14 @@ object DepthPhotoExtractor {
     // Base64 of a JPEG SOI: "/9j/" — quick sanity check on decoded depth data.
     private val B64_JPEG_SOI = "/9j/".toByteArray(Charsets.US_ASCII)
 
-    private val cache = LruCache<Long, DepthPhoto>(8)
+    // Cap cache by kilobytes (~40 MB) instead of entry count to prevent >1 GB RAM spikes on 48MP photos.
+    private val cache = object : LruCache<Long, DepthPhoto>(40 * 1024) {
+        override fun sizeOf(key: Long, value: DepthPhoto): Int {
+            val depthKb = (value.depthMap?.allocationByteCount ?: 0) / 1024
+            val blurKb = (value.blurredImage?.allocationByteCount ?: 0) / 1024
+            return (depthKb + blurKb).coerceAtLeast(1)
+        }
+    }
 
     /**
      * Extract [DepthPhoto] for [image]. Returns null if the image has no GDepth data.
@@ -341,7 +348,7 @@ object DepthPhotoExtractor {
     // Base64 JPEG decoding
     // ------------------------------------------------------------------
 
-    private fun decodeBase64Jpeg(b64: String): Bitmap? {
+    private fun decodeBase64Jpeg(b64: String, maxDimension: Int = 1920): Bitmap? {
         return runCatching {
             val cleaned = b64
                 .replace("&#xA;", "")
@@ -355,7 +362,21 @@ object DepthPhotoExtractor {
                 .trim()
             if (cleaned.isEmpty()) return null
             val bytes = Base64.decode(cleaned, Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sampleSize = 1
+            if (bounds.outWidth > maxDimension || bounds.outHeight > maxDimension) {
+                while (bounds.outWidth / (sampleSize * 2) >= maxDimension ||
+                    bounds.outHeight / (sampleSize * 2) >= maxDimension
+                ) {
+                    sampleSize *= 2
+                }
+            }
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
         }.getOrNull()
     }
 

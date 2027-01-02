@@ -30,6 +30,7 @@ data class MediaImage(
     val dateModified: Long = 0L,
     val dateAdded: Long = 0L,
     val pairedRaw: MediaImage? = null,
+    val hasPairedMov: Boolean = false,
 )
 
 val MediaImage.hasPairedRaw: Boolean
@@ -197,16 +198,8 @@ val MediaImage.isMotionPhoto: Boolean
             name.contains("_MP.heic", ignoreCase = true) ||
             name.contains("_MOTION.", ignoreCase = true) ||
             name.startsWith("MP_", ignoreCase = true)) return true
-        // Apple Live Photo: paired .MOV/.mov file beside this image
-        if (path.isNotBlank() && (name.startsWith("IMG_", ignoreCase = true) || name.endsWith(".heic", ignoreCase = true))) {
-            val stem = path.substringBeforeLast('.', "")
-            if (stem.isNotBlank()) {
-                val movFile = java.io.File("$stem.MOV")
-                val movFile2 = java.io.File("$stem.mov")
-                if ((movFile.exists() && movFile.canRead()) ||
-                    (movFile2.exists() && movFile2.canRead())) return true
-            }
-        }
+        // Apple Live Photo: paired .MOV/.mov pre-indexed off the main thread in MediaRepository
+        if (hasPairedMov) return true
         return false
     }
 

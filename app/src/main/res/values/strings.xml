@@ -104,7 +104,6 @@
 
     <!-- Dialogs -->
     <string name="empty_trash_dialog_title">Empty Trash?</string>
-    <string name="empty_trash_dialog_desc">Permanently delete all %1$d item%2$s from your device? This cannot be undone.</string>
     <string name="dialog_empty_trash_title">Empty Trash?</string>
     <string name="dialog_empty_trash_message">Permanently delete all %1$d item(s) from your device? This cannot be undone.</string>
     <string name="dialog_empty_trash_confirm">Empty Trash</string>
@@ -1201,4 +1200,8 @@
     <string name="toast_edited_saved_vault">Saved copy in Locked Folder</string>
     <string name="toast_edited_overwritten_vault">Updated in Locked Folder</string>
     <string name="editor_vault_save_hint">Saved privately inside Locked Folder</string>
+    <plurals name="empty_trash_dialog_desc">
+        <item quantity="one">Permanently delete %d item from your device? This cannot be undone.</item>
+        <item quantity="other">Permanently delete all %d items from your device? This cannot be undone.</item>
+    </plurals>
 </resources>

@@ -1126,9 +1126,26 @@ class MediaRepository(private val context: Context) {
             }
             }
         }
-        val sorted = result
+        val deduped = result
             .distinctBy { it.id }
             .distinctBy { it.path.ifBlank { it.id.toString() } }
+        val movStems = HashSet<String>()
+        for (item in deduped) {
+            if (item.isVideo && item.path.endsWith(".mov", ignoreCase = true)) {
+                movStems.add(item.path.substringBeforeLast('.').lowercase(java.util.Locale.ROOT))
+            }
+        }
+        val withLiveFlags = if (movStems.isEmpty()) deduped else deduped.map { item ->
+            if (!item.isVideo && item.path.isNotBlank() &&
+                (item.name.startsWith("IMG_", ignoreCase = true) || item.name.endsWith(".heic", ignoreCase = true))
+            ) {
+                val stem = item.path.substringBeforeLast('.', "").lowercase(java.util.Locale.ROOT)
+                if (stem.isNotEmpty() && stem in movStems) item.copy(hasPairedMov = true) else item
+            } else {
+                item
+            }
+        }
+        val sorted = withLiveFlags
             .sortedWith(
             compareByDescending<MediaImage> { it.dateTaken }
                 .thenByDescending { it.dateModified }

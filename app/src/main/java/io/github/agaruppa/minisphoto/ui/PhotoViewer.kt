@@ -616,6 +616,16 @@ internal fun PhotoViewer(
         }
     }
     DisposableEffect(videoEngine) { onDispose { videoEngine.release() } }
+    val viewerLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(viewerLifecycleOwner, videoEngine) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE || event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                videoEngine.player.pause()
+            }
+        }
+        viewerLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { viewerLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(videoMuted) {
         if (videoEngine.isMuted != videoMuted) {
             videoEngine.setMuted(videoMuted)
@@ -652,6 +662,16 @@ internal fun PhotoViewer(
     DisposableEffect(motionEngine) {
         val engine = motionEngine
         onDispose { engine?.release() }
+    }
+    DisposableEffect(viewerLifecycleOwner, motionEngine) {
+        val engine = motionEngine
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE || event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                engine?.player?.pause()
+            }
+        }
+        viewerLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { viewerLifecycleOwner.lifecycle.removeObserver(observer) }
     }
     // Stop motion playback when leaving the current page or switching JPG/RAW variants.
     LaunchedEffect(activeMedia.id) {
@@ -751,7 +771,9 @@ internal fun PhotoViewer(
                         }
                     }
                 }.getOrNull()
-                if (rawSharp != null && dp.depthMap != null) {
+                val blurredSrc = dp.blurredImage
+                val depthSrc = dp.depthMap
+                if (rawSharp != null && blurredSrc != null && depthSrc != null) {
                     // BitmapFactory ignores EXIF orientation. Read it from the source
                     // and rotate the sharp + blurred + depth map to match what Coil would
                     // display, so the depth preview aligns with the original photo.
@@ -762,20 +784,28 @@ internal fun PhotoViewer(
                     )
                     val sharp = io.github.agaruppa.minisphoto.decoder.applyExifOrientation(rawSharp, orientation)
                     if (sharp !== rawSharp) rawSharp.recycle()
-                    val blurred = io.github.agaruppa.minisphoto.decoder.applyExifOrientation(dp.blurredImage!!, orientation)
-                    val depthMap = io.github.agaruppa.minisphoto.decoder.applyExifOrientation(dp.depthMap!!, orientation)
-                    val rendered = io.github.agaruppa.minisphoto.decoder.DepthPhotoRenderer.render(
-                        sharp = sharp,
-                        blurred = blurred,
-                        depthMap = depthMap,
-                        isRangeInverse = dp.isRangeInverse,
-                        focusDepth = depthFocus,
-                        transition = depthTransition,
-                        strength = depthStrength,
-                        previewMaxDimension = targetSize,
-                    )
-                    depthPreviewBitmap = rendered
-                    if (sharp !== rendered) sharp.recycle()
+                    val blurred = io.github.agaruppa.minisphoto.decoder.applyExifOrientation(blurredSrc, orientation)
+                    val depthMap = io.github.agaruppa.minisphoto.decoder.applyExifOrientation(depthSrc, orientation)
+                    try {
+                        val rendered = io.github.agaruppa.minisphoto.decoder.DepthPhotoRenderer.render(
+                            sharp = sharp,
+                            blurred = blurred,
+                            depthMap = depthMap,
+                            isRangeInverse = dp.isRangeInverse,
+                            focusDepth = depthFocus,
+                            transition = depthTransition,
+                            strength = depthStrength,
+                            previewMaxDimension = targetSize,
+                        )
+                        depthPreviewBitmap = rendered
+                        if (sharp !== rendered) sharp.recycle()
+                    } finally {
+                        if (blurred !== blurredSrc && !blurred.isRecycled) blurred.recycle()
+                        if (depthMap !== depthSrc && !depthMap.isRecycled) depthMap.recycle()
+                        if (!sharp.isRecycled && sharp !== depthPreviewBitmap) sharp.recycle()
+                    }
+                } else {
+                    rawSharp?.recycle()
                 }
             }
             depthRendering = false
@@ -978,7 +1008,10 @@ internal fun PhotoViewer(
                             }
                         }
                     },
-                    onZoomChanged = { zoomed -> zoomedImageId = if (zoomed) media.id else null },
+                    onZoomChanged = { zoomed ->
+                        if (zoomed) zoomedImageId = media.id
+                        else if (zoomedImageId == media.id) zoomedImageId = null
+                    },
                     onMuteToggled = onSetVideoMuted,
                 )
             } else {
@@ -1033,7 +1066,8 @@ internal fun PhotoViewer(
                         }
                     },
                     onZoomChanged = { zoomed ->
-                        zoomedImageId = if (zoomed) media.id else null
+                        if (zoomed) zoomedImageId = media.id
+                        else if (zoomedImageId == media.id) zoomedImageId = null
                     },
                 )
             }
@@ -1563,7 +1597,7 @@ internal fun PhotoViewer(
                                         if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
                                         else Modifier.border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
                                     )
-                                    .pointerInput(item.id) {
+                                    .pointerInput(item.id, index) {
                                         awaitEachGesture {
                                             val down = awaitFirstDown(requireUnconsumed = false)
                                             var popupShown = false

@@ -211,20 +211,27 @@ data class MinisPalette(
 
         /**
          * Контраст текста к фону не ниже [minRatio] (WCAG): если ниже — шагаем `fg`
-         * к белому (на тёмном фоне) или к чёрному (на светлом) по 5 % за шаг.
+         * к чёрному или белому (к тому, у кого выше контраст с [bg], т.е. порог L ≈ 0.1791)
+         * по 5 % за шаг.
          */
         fun ensureContrast(fg: Color, bg: Color, minRatio: Float = 4.5f): Color {
-            if (contrastRatio(fg, bg) >= minRatio) return fg
-            val target = if (luminance(bg) > 0.5f) Color.Black else Color.White
-            var candidate = fg
+            val opaqueFg = fg.copy(alpha = 1f)
+            val opaqueBg = bg.copy(alpha = 1f)
+            if (contrastRatio(opaqueFg, opaqueBg) >= minRatio) return opaqueFg
+            val target = if (contrastRatio(Color.Black, opaqueBg) >= contrastRatio(Color.White, opaqueBg)) {
+                Color.Black
+            } else {
+                Color.White
+            }
+            var candidate = opaqueFg
             for (i in 1..20) {
                 val t = i * 0.05f
-                candidate = fg.copy(
-                    red = fg.red + (target.red - fg.red) * t,
-                    green = fg.green + (target.green - fg.green) * t,
-                    blue = fg.blue + (target.blue - fg.blue) * t,
+                candidate = opaqueFg.copy(
+                    red = opaqueFg.red + (target.red - opaqueFg.red) * t,
+                    green = opaqueFg.green + (target.green - opaqueFg.green) * t,
+                    blue = opaqueFg.blue + (target.blue - opaqueFg.blue) * t,
                 )
-                if (contrastRatio(candidate, bg) >= minRatio) return candidate
+                if (contrastRatio(candidate, opaqueBg) >= minRatio) return candidate
             }
             return candidate
         }

@@ -100,7 +100,6 @@
 
     <!-- Dialogs -->
     <string name="empty_trash_dialog_title">Esvaziar lixeira?</string>
-    <string name="empty_trash_dialog_desc">Eliminar permanentemente %1$d item%2$s do dispositivo? Esta ação não pode ser anulada.</string>
     <string name="dialog_empty_trash_title">Esvaziar lixeira?</string>
     <string name="dialog_empty_trash_message">Eliminar permanentemente %1$d item(ns) do dispositivo? Esta ação não pode ser anulada.</string>
     <string name="dialog_empty_trash_confirm">Esvaziar lixeira</string>
@@ -1085,9 +1084,9 @@
     <string name="folder_filter_mode_blacklist">Eliminar</string>
     <string name="folder_filter_mode_whitelist">Incluir apenas</string>
     <string name="folder_filter_blacklist_hint">A multimédia nestas pastas e nas suas subpastas fica oculta na galeria.</string>
-    <string name="folder_filter_whitelist_hint">Só é mostrada a multimédia nestas pastas e nas suas subpastas. Enquanto estiver vazio, são mostradas todas as pastas.</string>
+    <string name="folder_filter_whitelist_hint">Apenas os ficheiros destas pastas e subpastas são mostrados. Enquanto a lista estiver vazia, a galeria não mostra fotos.</string>
     <string name="empty_folder_filter">O filtro de pastas está a ocultar todas as fotos. Altere-o nas definições do filtro de pastas</string>
-    <string name="no_whitelisted_folders">Ainda não há pastas permitidas — de momento são mostradas todas.</string>
+    <string name="no_whitelisted_folders">Ainda não há pastas permitidas — a galeria não mostra fotos até adicionar uma.</string>
     <string name="dialog_add_whitelisted_folder_title">Permitir pasta</string>
     <string name="dialog_choose_album_to_whitelist_title">Escolher álbum a incluir</string>
     <string name="whitelist_option_choose_album">Escolher álbum a incluir</string>
@@ -1147,4 +1146,15 @@
     <string name="toast_edited_saved_vault">Cópia guardada na pasta bloqueada</string>
     <string name="toast_edited_overwritten_vault">Atualizado na pasta bloqueada</string>
     <string name="editor_vault_save_hint">Guardado em privado dentro da pasta bloqueada</string>
+    <plurals name="empty_trash_dialog_desc">
+        <item quantity="one">Eliminar permanentemente %d item do dispositivo? Esta ação não pode ser anulada.</item>
+        <item quantity="other">Eliminar permanentemente todos os %d itens do dispositivo? Esta ação não pode ser anulada.</item>
+    </plurals>
+    <string name="empty_folder_filter_no_folders">A lista de permissões está vazia — adicione uma pasta no filtro de pastas</string>
+    <string name="folder_op_access_title">Acesso a todos os ficheiros necessário</string>
+    <string name="folder_op_access_desc">Mover, copiar, renomear ou eliminar no explorador de pastas requer acesso a todos os ficheiros.</string>
+    <string name="toast_folder_move_original_left">Copiado, mas não foi possível eliminar o original — verifique as permissões</string>
+    <string name="toast_folder_op_no_access">Permissão negada — conceda acesso a todos os ficheiros</string>
+    <string name="toast_folder_op_no_space">Espaço de armazenamento insuficiente</string>
+    <string name="toast_rename_name_taken">Já existe um ficheiro com este nome</string>
 </resources>

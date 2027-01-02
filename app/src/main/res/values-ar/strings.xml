@@ -100,7 +100,6 @@
 
     <!-- Dialogs -->
     <string name="empty_trash_dialog_title">إفراغ سلة المهملات؟</string>
-    <string name="empty_trash_dialog_desc">حذف جميع العناصر البالغ عددها %1$d%2$s نهائياً من جهازك؟ لا يمكن التراجع عن هذا الإجراء.</string>
     <string name="dialog_empty_trash_title">إفراغ سلة المهملات؟</string>
     <string name="dialog_empty_trash_message">حذف جميع العناصر البالغ عددها %1$d نهائياً من جهازك؟ لا يمكن التراجع عن هذا الإجراء.</string>
     <string name="dialog_empty_trash_confirm">إفراغ سلة المهملات</string>
@@ -1105,9 +1104,9 @@
     <string name="folder_filter_mode_blacklist">استثناء</string>
     <string name="folder_filter_mode_whitelist">تضمين فقط</string>
     <string name="folder_filter_blacklist_hint">تُخفى الوسائط في هذه المجلدات ومجلداتها الفرعية من المعرض.</string>
-    <string name="folder_filter_whitelist_hint">تُعرض الوسائط في هذه المجلدات ومجلداتها الفرعية فقط. وعندما تكون القائمة فارغة تُعرض كل المجلدات.</string>
+    <string name="folder_filter_whitelist_hint">تُعرض الوسائط الموجودة في هذه المجلدات ومجلداتها الفرعية فقط. عندما تكون القائمة فارغة، لا يعرض المعرض أي صور.</string>
     <string name="empty_folder_filter">فلتر المجلدات يخفي كل الصور. غيّره في إعدادات فلتر المجلدات</string>
-    <string name="no_whitelisted_folders">لا توجد مجلدات في القائمة بعد — تُعرض كل المجلدات حاليًا.</string>
+    <string name="no_whitelisted_folders">لا توجد مجلدات في القائمة البيضاء بعد — المعرض فارغ حتى تضيف مجلداً.</string>
     <string name="dialog_add_whitelisted_folder_title">إضافة مجلد إلى القائمة</string>
     <string name="dialog_choose_album_to_whitelist_title">اختر الألبوم المراد تضمينه</string>
     <string name="whitelist_option_choose_album">اختر الألبوم المراد تضمينه</string>
@@ -1167,4 +1166,18 @@
     <string name="toast_edited_saved_vault">حُفظت نسخة في المجلد المقفل</string>
     <string name="toast_edited_overwritten_vault">تم التحديث في المجلد المقفل</string>
     <string name="editor_vault_save_hint">حُفظ بشكل خاص داخل المجلد المقفل</string>
+    <plurals name="empty_trash_dialog_desc">
+        <item quantity="one">حذف عنصر واحد (%d) نهائياً من جهازك؟ لا يمكن التراجع عن هذا الإجراء.</item>
+        <item quantity="two">حذف عنصرين (%d) نهائياً من جهازك؟ لا يمكن التراجع عن هذا الإجراء.</item>
+        <item quantity="few">حذف جميع العناصر (%d) نهائياً من جهازك؟ لا يمكن التراجع عن هذا الإجراء.</item>
+        <item quantity="many">حذف جميع العناصر (%d) نهائياً من جهازك؟ لا يمكن التراجع عن هذا الإجراء.</item>
+        <item quantity="other">حذف جميع العناصر (%d) نهائياً من جهازك؟ لا يمكن التراجع عن هذا الإجراء.</item>
+    </plurals>
+    <string name="empty_folder_filter_no_folders">القائمة البيضاء فارغة — أضف مجلداً في إعدادات تصفية المجلدات</string>
+    <string name="folder_op_access_title">مطلوب إذن الوصول إلى جميع الملفات</string>
+    <string name="folder_op_access_desc">يتطلب نقل الملفات أو نسخها أو إعادة تسميتها أو حذفها في مستعرض المجلدات إذن الوصول إلى جميع الملفات.</string>
+    <string name="toast_folder_move_original_left">تم النسخ، لكن تعذر حذف الأصل — تحقق من الأذونات</string>
+    <string name="toast_folder_op_no_access">تم رفض الإذن — امنح الوصول إلى جميع الملفات</string>
+    <string name="toast_folder_op_no_space">لا توجد مساحة تخزين كافية</string>
+    <string name="toast_rename_name_taken">يوجد ملف بهذا الاسم بالفعل</string>
 </resources>

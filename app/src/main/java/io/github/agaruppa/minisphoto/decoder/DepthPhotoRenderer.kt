@@ -144,50 +144,52 @@ object DepthPhotoRenderer {
         val focusByte = (focusDepth * 255f).roundToInt().coerceIn(0, 255)
         val transitionBytes = (transition * 255f).coerceAtLeast(1f)
 
-        // Per-pixel blend.
+        // Per-pixel scanline blend (keeps peak temporary RAM at 4 * outW * 4 bytes instead of 4 * outW * outH * 4).
         val output = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-        val sharpPixels = IntArray(outW * outH)
-        val blurredPixels = IntArray(outW * outH)
-        val depthPixels = IntArray(outW * outH)
-        scaledSharp.getPixels(sharpPixels, 0, outW, 0, 0, outW, outH)
-        scaledBlurred.getPixels(blurredPixels, 0, outW, 0, 0, outW, outH)
-        scaledDepth.getPixels(depthPixels, 0, outW, 0, 0, outW, outH)
-
-        val outPixels = IntArray(outW * outH)
+        val sharpRow = IntArray(outW)
+        val blurredRow = IntArray(outW)
+        val depthRow = IntArray(outW)
+        val outRow = IntArray(outW)
         val s = strength.coerceIn(0f, 1f)
         val invTrans = 1f / transitionBytes
 
-        for (i in outPixels.indices) {
-            // Depth value: R channel of the depth map (grayscale, R=G=B).
-            var d = (depthPixels[i] shr 16) and 0xFF
-            if (isRangeInverse) {
-                // RangeInverse: 255 = nearest. The user's focusDepth=1 means "nearest",
-                // so we invert to keep the convention: focusByte maps to the user's intent.
-                d = 255 - d
+        try {
+            for (y in 0 until outH) {
+                scaledSharp.getPixels(sharpRow, 0, outW, 0, y, outW, 1)
+                scaledBlurred.getPixels(blurredRow, 0, outW, 0, y, outW, 1)
+                scaledDepth.getPixels(depthRow, 0, outW, 0, y, outW, 1)
+
+                for (x in 0 until outW) {
+                    // Depth value: R channel of the depth map (grayscale, R=G=B).
+                    // RangeInverse already encodes 255 = nearest (matching focusDepth=1f = near);
+                    // RangeLinear encodes 0 = nearest, so invert only for RangeLinear.
+                    var d = (depthRow[x] shr 16) and 0xFF
+                    if (!isRangeInverse) {
+                        d = 255 - d
+                    }
+
+                    val dist = abs(d - focusByte) * invTrans
+                    val alpha = (dist * s).coerceIn(0f, 1f)
+
+                    val sp = sharpRow[x]
+                    val bp = blurredRow[x]
+
+                    val oneMinusAlpha = 1f - alpha
+                    val r = (((sp shr 16) and 0xFF) * oneMinusAlpha + (((bp shr 16) and 0xFF)) * alpha).roundToInt()
+                    val g = (((sp shr 8) and 0xFF) * oneMinusAlpha + (((bp shr 8) and 0xFF)) * alpha).roundToInt()
+                    val b = ((sp and 0xFF) * oneMinusAlpha + ((bp and 0xFF)) * alpha).roundToInt()
+                    val a = ((sp ushr 24) * oneMinusAlpha + ((bp ushr 24)) * alpha).roundToInt()
+                    outRow[x] = (a shl 24) or (r.coerceIn(0, 255) shl 16) or
+                            (g.coerceIn(0, 255) shl 8) or b.coerceIn(0, 255)
+                }
+                output.setPixels(outRow, 0, outW, 0, y, outW, 1)
             }
-
-            // Distance from the focal plane, normalised by transition width.
-            val dist = abs(d - focusByte) * invTrans
-            // alpha = how much of the blurred image to show at this pixel.
-            val alpha = (dist * s).coerceIn(0f, 1f)
-
-            val sp = sharpPixels[i]
-            val bp = blurredPixels[i]
-
-            val oneMinusAlpha = 1f - alpha
-            val r = (((sp shr 16) and 0xFF) * oneMinusAlpha + (((bp shr 16) and 0xFF)) * alpha).roundToInt()
-            val g = (((sp shr 8) and 0xFF) * oneMinusAlpha + (((bp shr 8) and 0xFF)) * alpha).roundToInt()
-            val b = ((sp and 0xFF) * oneMinusAlpha + ((bp and 0xFF)) * alpha).roundToInt()
-            val a = ((sp ushr 24) * oneMinusAlpha + ((bp ushr 24)) * alpha).roundToInt()
-            outPixels[i] = (a shl 24) or (r.coerceIn(0, 255) shl 16) or
-                    (g.coerceIn(0, 255) shl 8) or b.coerceIn(0, 255)
+        } finally {
+            // Recycle intermediate bitmaps that we created (not the caller's originals).
+            if (scaledDepth !== depthMap) scaledDepth.recycle()
+            if (scaledBlurred !== blurred) scaledBlurred.recycle()
+            if (scaledSharp !== sharp) scaledSharp.recycle()
         }
-        output.setPixels(outPixels, 0, outW, 0, 0, outW, outH)
-
-        // Recycle intermediate bitmaps that we created (not the caller's originals).
-        if (scaledDepth !== depthMap) scaledDepth.recycle()
-        if (scaledBlurred !== blurred) scaledBlurred.recycle()
-        if (scaledSharp !== sharp) scaledSharp.recycle()
 
         return output
     }

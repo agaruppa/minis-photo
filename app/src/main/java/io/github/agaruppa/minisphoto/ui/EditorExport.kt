@@ -19,6 +19,7 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import io.github.agaruppa.minisphoto.data.LibraryPreferences
+import coil3.request.allowHardware
 import io.github.agaruppa.minisphoto.data.MediaImage
 import io.github.agaruppa.minisphoto.data.StorageAccess
 import io.github.agaruppa.minisphoto.data.isRaw
@@ -340,131 +341,146 @@ internal suspend fun renderEditedBitmapToBytes(
             val req = coil3.request.ImageRequest.Builder(context)
                 .data(image.uri)
                 .size(coil3.size.Size.ORIGINAL)
+                .allowHardware(false)
+                .memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
+                .diskCachePolicy(coil3.request.CachePolicy.DISABLED)
                 .build()
             val res = coil3.SingletonImageLoader.get(context).execute(req)
-            (res.image as? coil3.BitmapImage)?.bitmap
+            (res.image as? coil3.BitmapImage)?.bitmap?.copy(Bitmap.Config.ARGB_8888, false)
         }.getOrNull()
     } else null) ?: error("Could not decode image")
 
-    val matrix = Matrix()
-    if (rotation != 0) matrix.postRotate(rotation.toFloat())
-    if (flipH || flipV) matrix.postScale(if (flipH) -1f else 1f, if (flipV) -1f else 1f)
-    var source = if (!matrix.isIdentity) {
-        Bitmap.createBitmap(rawSource, 0, 0, rawSource.width, rawSource.height, matrix, true).also {
-            if (it !== rawSource) rawSource.recycle()
+    var currentBitmap: Bitmap = rawSource
+    try {
+        val matrix = Matrix()
+        if (rotation != 0) matrix.postRotate(rotation.toFloat())
+        if (flipH || flipV) matrix.postScale(if (flipH) -1f else 1f, if (flipV) -1f else 1f)
+        if (!matrix.isIdentity) {
+            val rotated = Bitmap.createBitmap(currentBitmap, 0, 0, currentBitmap.width, currentBitmap.height, matrix, true)
+            if (rotated !== currentBitmap) currentBitmap.recycle()
+            currentBitmap = rotated
         }
-    } else {
-        rawSource
-    }
 
-    if (straightenAngle != 0f || perspectiveH != 0f || perspectiveV != 0f) {
-        val geomMatrix = Matrix()
-        if (straightenAngle != 0f) {
-            val rad = Math.toRadians(kotlin.math.abs(straightenAngle).toDouble())
-            val r = source.width.toFloat() / source.height.toFloat().coerceAtLeast(1f)
-            val maxR = maxOf(r, 1f / r)
-            val scale = (Math.cos(rad) + Math.sin(rad) * maxR).toFloat()
-            geomMatrix.postRotate(straightenAngle, source.width / 2f, source.height / 2f)
-            geomMatrix.postScale(scale, scale, source.width / 2f, source.height / 2f)
+        if (straightenAngle != 0f || perspectiveH != 0f || perspectiveV != 0f) {
+            val geomMatrix = Matrix()
+            if (straightenAngle != 0f) {
+                val rad = Math.toRadians(kotlin.math.abs(straightenAngle).toDouble())
+                val r = currentBitmap.width.toFloat() / currentBitmap.height.toFloat().coerceAtLeast(1f)
+                val maxR = maxOf(r, 1f / r)
+                val scale = (Math.cos(rad) + Math.sin(rad) * maxR).toFloat()
+                geomMatrix.postRotate(straightenAngle, currentBitmap.width / 2f, currentBitmap.height / 2f)
+                geomMatrix.postScale(scale, scale, currentBitmap.width / 2f, currentBitmap.height / 2f)
+            }
+            if (perspectiveH != 0f || perspectiveV != 0f) {
+                val rect = RectF(0f, 0f, currentBitmap.width.toFloat(), currentBitmap.height.toFloat())
+                geomMatrix.postConcat(buildPerspectiveMatrix(rect, perspectiveH, perspectiveV))
+            }
+            val transformed = Bitmap.createBitmap(currentBitmap.width, currentBitmap.height, Bitmap.Config.ARGB_8888)
+            Canvas(transformed).drawBitmap(currentBitmap, geomMatrix, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            currentBitmap.recycle()
+            currentBitmap = transformed
         }
-        if (perspectiveH != 0f || perspectiveV != 0f) {
-            val rect = RectF(0f, 0f, source.width.toFloat(), source.height.toFloat())
-            geomMatrix.postConcat(buildPerspectiveMatrix(rect, perspectiveH, perspectiveV))
+
+        val left = (crop.left * currentBitmap.width).toInt().coerceIn(0, currentBitmap.width - 1)
+        val top = (crop.top * currentBitmap.height).toInt().coerceIn(0, currentBitmap.height - 1)
+        val cropWidth = (crop.width() * currentBitmap.width).toInt().coerceIn(1, currentBitmap.width - left)
+        val cropHeight = (crop.height() * currentBitmap.height).toInt().coerceIn(1, currentBitmap.height - top)
+        val cropped = Bitmap.createBitmap(currentBitmap, left, top, cropWidth, cropHeight)
+        if (cropped !== currentBitmap) currentBitmap.recycle()
+        currentBitmap = cropped
+
+        val needsColorPass = filter != EditorFilter.ORIGINAL || adjustments.isModified || !currentBitmap.isMutable
+        if (needsColorPass) {
+            val adjusted = Bitmap.createBitmap(currentBitmap.width, currentBitmap.height, Bitmap.Config.ARGB_8888)
+            val colorMatrix = buildEditorColorMatrix(filter, filterIntensity, adjustments)
+            val adjustedCanvas = Canvas(adjusted)
+            adjustedCanvas.drawBitmap(
+                currentBitmap,
+                0f,
+                0f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { colorFilter = ColorMatrixColorFilter(colorMatrix) }
+            )
+            if (adjustments.vignette > 0.005f) {
+                drawEditorVignette(
+                    adjustedCanvas,
+                    RectF(0f, 0f, adjusted.width.toFloat(), adjusted.height.toFloat()),
+                    adjustments.vignette
+                )
+            }
+            currentBitmap.recycle()
+            currentBitmap = adjusted
         }
-        val transformed = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-        Canvas(transformed).drawBitmap(source, geomMatrix, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        if (source !== rawSource) {
-            source.recycle()
+
+        val width = requestedWidth?.coerceIn(1, 16384) ?: currentBitmap.width
+        val height = requestedHeight?.coerceIn(1, 16384) ?: currentBitmap.height
+        if (width != currentBitmap.width || height != currentBitmap.height) {
+            val scaled = Bitmap.createScaledBitmap(currentBitmap, width, height, true)
+            if (scaled !== currentBitmap) currentBitmap.recycle()
+            currentBitmap = scaled
         }
-        source = transformed
-    }
-
-    val left = (crop.left * source.width).toInt().coerceIn(0, source.width - 1)
-    val top = (crop.top * source.height).toInt().coerceIn(0, source.height - 1)
-    val cropWidth = (crop.width() * source.width).toInt().coerceIn(1, source.width - left)
-    val cropHeight = (crop.height() * source.height).toInt().coerceIn(1, source.height - top)
-    val cropped = Bitmap.createBitmap(source, left, top, cropWidth, cropHeight)
-    val adjusted = Bitmap.createBitmap(cropped.width, cropped.height, Bitmap.Config.ARGB_8888)
-    val colorMatrix = buildEditorColorMatrix(filter, filterIntensity, adjustments)
-    val adjustedCanvas = Canvas(adjusted)
-    adjustedCanvas.drawBitmap(
-        cropped,
-        0f,
-        0f,
-        Paint(Paint.ANTI_ALIAS_FLAG).apply { colorFilter = ColorMatrixColorFilter(colorMatrix) }
-    )
-    if (adjustments.vignette > 0.005f) {
-        drawEditorVignette(
-            adjustedCanvas,
-            RectF(0f, 0f, adjusted.width.toFloat(), adjusted.height.toFloat()),
-            adjustments.vignette
-        )
-    }
-
-    val width = requestedWidth?.coerceIn(1, 16384) ?: adjusted.width
-    val height = requestedHeight?.coerceIn(1, 16384) ?: adjusted.height
-    val resized = if (width != adjusted.width || height != adjusted.height) {
-        Bitmap.createScaledBitmap(adjusted, width, height, true)
-    } else {
-        adjusted
-    }
-    renderBrushes(resized, strokes, crop)
-    renderTextOverlays(resized, textOverlays, crop)
-
-    val bos = java.io.ByteArrayOutputStream()
-    if (targetMaxBytes != null && targetMaxBytes > 0) {
-        var quality = format.defaultQuality
-        var fits = false
-        if (format != ExportFormat.PNG) {
-            while (!fits && quality >= 25) {
-                bos.reset()
-                resized.compress(format.compressFormat, quality, bos)
-                if (bos.size() <= targetMaxBytes) {
-                    fits = true
-                    break
-                }
-                quality -= 10
+        if (!currentBitmap.isMutable && (strokes.isNotEmpty() || textOverlays.isNotEmpty())) {
+            val mutableCopy = currentBitmap.copy(Bitmap.Config.ARGB_8888, true)
+            if (mutableCopy != null) {
+                currentBitmap.recycle()
+                currentBitmap = mutableCopy
             }
         }
-        if (!fits) {
-            var scale = 0.85f
-            while (!fits && scale >= 0.15f) {
-                val sw = (resized.width * scale).toInt().coerceAtLeast(64)
-                val sh = (resized.height * scale).toInt().coerceAtLeast(64)
-                val scaled = Bitmap.createScaledBitmap(resized, sw, sh, true)
-                quality = format.defaultQuality
-                if (format == ExportFormat.PNG) {
+        renderBrushes(currentBitmap, strokes, crop)
+        renderTextOverlays(currentBitmap, textOverlays, crop)
+        val resized = currentBitmap
+
+        val bos = java.io.ByteArrayOutputStream()
+        if (targetMaxBytes != null && targetMaxBytes > 0) {
+            var quality = format.defaultQuality
+            var fits = false
+            if (format != ExportFormat.PNG) {
+                while (!fits && quality >= 25) {
                     bos.reset()
-                    scaled.compress(format.compressFormat, 100, bos)
+                    resized.compress(format.compressFormat, quality, bos)
                     if (bos.size() <= targetMaxBytes) {
                         fits = true
+                        break
                     }
-                } else {
-                    while (!fits && quality >= 30) {
+                    quality -= 10
+                }
+            }
+            if (!fits) {
+                var scale = 0.85f
+                while (!fits && scale >= 0.15f) {
+                    val sw = (resized.width * scale).toInt().coerceAtLeast(64)
+                    val sh = (resized.height * scale).toInt().coerceAtLeast(64)
+                    val scaled = Bitmap.createScaledBitmap(resized, sw, sh, true)
+                    quality = format.defaultQuality
+                    if (format == ExportFormat.PNG) {
                         bos.reset()
-                        scaled.compress(format.compressFormat, quality, bos)
+                        scaled.compress(format.compressFormat, 100, bos)
                         if (bos.size() <= targetMaxBytes) {
                             fits = true
-                            break
                         }
-                        quality -= 15
+                    } else {
+                        while (!fits && quality >= 30) {
+                            bos.reset()
+                            scaled.compress(format.compressFormat, quality, bos)
+                            if (bos.size() <= targetMaxBytes) {
+                                fits = true
+                                break
+                            }
+                            quality -= 15
+                        }
                     }
+                    if (scaled !== resized) scaled.recycle()
+                    if (fits) break
+                    scale -= 0.15f
                 }
-                if (scaled !== resized) scaled.recycle()
-                if (fits) break
-                scale -= 0.15f
             }
+        } else {
+            resized.compress(format.compressFormat, format.defaultQuality, bos)
         }
-    } else {
-        resized.compress(format.compressFormat, format.defaultQuality, bos)
+
+        bos.toByteArray()
+    } finally {
+        if (!currentBitmap.isRecycled) currentBitmap.recycle()
     }
-
-    if (source !== cropped) source.recycle()
-    if (cropped !== adjusted) cropped.recycle()
-    if (adjusted !== resized) adjusted.recycle()
-    resized.recycle()
-
-    bos.toByteArray()
 }
 
 internal suspend fun saveEditedCopy(

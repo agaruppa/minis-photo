@@ -100,7 +100,6 @@
 
     <!-- Dialogs -->
     <string name="empty_trash_dialog_title">Vider la corbeille ?</string>
-    <string name="empty_trash_dialog_desc">Supprimer définitivement %1$d élément%2$s de votre appareil ? Cette action est irréversible.</string>
     <string name="dialog_empty_trash_title">Vider la corbeille ?</string>
     <string name="dialog_empty_trash_message">Supprimer définitivement %1$d élément(s) de votre appareil ? Cette action est irréversible.</string>
     <string name="dialog_empty_trash_confirm">Vider la corbeille</string>
@@ -1100,9 +1099,9 @@
     <string name="folder_filter_mode_blacklist">Exclure</string>
     <string name="folder_filter_mode_whitelist">Inclure uniquement</string>
     <string name="folder_filter_blacklist_hint">Les médias de ces dossiers et de leurs sous-dossiers sont masqués dans la galerie.</string>
-    <string name="folder_filter_whitelist_hint">Seuls les médias de ces dossiers et de leurs sous-dossiers sont affichés. Tant que la liste est vide, tous les dossiers sont affichés.</string>
+    <string name="folder_filter_whitelist_hint">Seuls les médias de ces dossiers et sous-dossiers sont affichés. Tant que la liste est vide, la galerie n’affiche aucune photo.</string>
     <string name="empty_folder_filter">Le filtre de dossiers masque toutes les photos. Modifiez-le dans les paramètres du filtre de dossiers</string>
-    <string name="no_whitelisted_folders">Aucun dossier dans la liste blanche pour l\'instant — tous les dossiers sont affichés.</string>
+    <string name="no_whitelisted_folders">Aucun dossier autorisé pour le moment — la galerie reste vide tant que vous n’en ajoutez pas.</string>
     <string name="dialog_add_whitelisted_folder_title">Ajouter un dossier à la liste blanche</string>
     <string name="dialog_choose_album_to_whitelist_title">Choisir l\'album à inclure</string>
     <string name="whitelist_option_choose_album">Choisir l\'album à inclure</string>
@@ -1162,4 +1161,15 @@
     <string name="toast_edited_saved_vault">Copie enregistrée dans le dossier verrouillé</string>
     <string name="toast_edited_overwritten_vault">Mis à jour dans le dossier verrouillé</string>
     <string name="editor_vault_save_hint">Enregistré en privé dans le dossier verrouillé</string>
+    <plurals name="empty_trash_dialog_desc">
+        <item quantity="one">Supprimer définitivement %d élément de votre appareil ? Cette action est irréversible.</item>
+        <item quantity="other">Supprimer définitivement les %d éléments de votre appareil ? Cette action est irréversible.</item>
+    </plurals>
+    <string name="empty_folder_filter_no_folders">La liste blanche est vide — ajoutez un dossier dans le filtre de dossiers</string>
+    <string name="folder_op_access_title">Accès à tous les fichiers requis</string>
+    <string name="folder_op_access_desc">Déplacer, copier, renommer ou supprimer dans l’explorateur de dossiers nécessite l’accès à tous les fichiers.</string>
+    <string name="toast_folder_move_original_left">Copié, mais impossible de supprimer l’original — vérifiez les autorisations</string>
+    <string name="toast_folder_op_no_access">Accès refusé — accordez l’accès à tous les fichiers</string>
+    <string name="toast_folder_op_no_space">Espace de stockage insuffisant</string>
+    <string name="toast_rename_name_taken">Un fichier portant ce nom existe déjà</string>
 </resources>

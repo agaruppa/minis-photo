@@ -9,61 +9,85 @@ import androidx.compose.ui.graphics.Color
 import io.github.agaruppa.minisphoto.data.AccentColor
 import io.github.agaruppa.minisphoto.data.ThemeMode
 
-private fun createLightPalette(primary: Color, secondary: Color, tertiary: Color) = lightColorScheme(
-    primary = primary,
-    onPrimary = Color.White,
-    primaryContainer = primary.copy(alpha = 0.15f),
-    onPrimaryContainer = primary,
-    secondary = secondary,
-    onSecondary = Color.White,
-    secondaryContainer = secondary.copy(alpha = 0.15f),
-    onSecondaryContainer = secondary,
-    tertiary = tertiary,
-    background = Color(0xFFFBF8FE),
-    surface = Color(0xFFFBF8FE),
-    surfaceVariant = Color(0xFFE7E0EC),
-    onSurface = Color(0xFF1D1B20),
-    onSurfaceVariant = Color(0xFF49454E),
-)
+private fun createLightPalette(primary: Color, secondary: Color, tertiary: Color): androidx.compose.material3.ColorScheme {
+    val bg = Color(0xFFFBF8FE)
+    val surfaceHigh = Color(0xFFEEEAF4)
+    val onPrimary = MinisPalette.ensureContrast(Color.White, primary, 4.5f)
+    val onSecondary = MinisPalette.ensureContrast(Color.White, secondary, 4.5f)
+    val onPrimaryContainer = MinisPalette.ensureContrast(primary, MinisPalette.blend(bg, primary, 0.20f), 4.8f)
+    val onSecondaryContainer = MinisPalette.ensureContrast(secondary, MinisPalette.blend(surfaceHigh, secondary, 0.24f), 4.8f)
+    return lightColorScheme(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = primary.copy(alpha = 0.20f),
+        onPrimaryContainer = onPrimaryContainer,
+        secondary = secondary,
+        onSecondary = onSecondary,
+        secondaryContainer = secondary.copy(alpha = 0.24f),
+        onSecondaryContainer = onSecondaryContainer,
+        tertiary = tertiary,
+        background = bg,
+        surface = bg,
+        surfaceVariant = Color(0xFFE7E2EE),
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Color(0xFFF6F2FA),
+        surfaceContainer = Color(0xFFF1ECF6),
+        surfaceContainerHigh = surfaceHigh,
+        surfaceContainerHighest = Color(0xFFE6E0EE),
+        onSurface = Color(0xFF1D1B20),
+        onSurfaceVariant = Color(0xFF49454E),
+    )
+}
 
-private fun createDarkPalette(primary: Color, secondary: Color, tertiary: Color, amoled: Boolean) = darkColorScheme(
-    primary = primary,
-    onPrimary = Color(0xFF381E72),
-    primaryContainer = primary.copy(alpha = 0.25f),
-    onPrimaryContainer = primary,
-    secondary = secondary,
-    onSecondary = Color(0xFF332D41),
-    secondaryContainer = secondary.copy(alpha = 0.25f),
-    onSecondaryContainer = secondary,
-    tertiary = tertiary,
-    background = if (amoled) Color.Black else Color(0xFF141218),
-    surface = if (amoled) Color.Black else Color(0xFF141218),
-    surfaceContainer = if (amoled) Color.Black else Color(0xFF1E1B24),
-    surfaceContainerLow = if (amoled) Color.Black else Color(0xFF19171D),
-    surfaceContainerLowest = if (amoled) Color.Black else Color(0xFF0F0D13),
-    surfaceContainerHigh = if (amoled) Color(0xFF161618) else Color(0xFF28252E),
-    surfaceContainerHighest = if (amoled) Color(0xFF201E26) else Color(0xFF332F39),
-    surfaceVariant = if (amoled) Color(0xFF161616) else Color(0xFF49454E),
-    onSurface = Color(0xFFE6E1E5),
-    onSurfaceVariant = Color(0xFFCAC4D0),
-)
+private fun createDarkPalette(primary: Color, secondary: Color, tertiary: Color, amoled: Boolean): androidx.compose.material3.ColorScheme {
+    val bg = if (amoled) Color.Black else Color(0xFF141218)
+    val surfaceHigh = if (amoled) Color(0xFF161618) else Color(0xFF28252E)
+    val onPrimary = MinisPalette.ensureContrast(Color.White, primary, 4.5f)
+    val onSecondary = MinisPalette.ensureContrast(Color.White, secondary, 4.5f)
+    val onPrimaryContainer = MinisPalette.ensureContrast(primary, MinisPalette.blend(bg, primary, 0.26f), 4.8f)
+    val onSecondaryContainer = MinisPalette.ensureContrast(secondary, MinisPalette.blend(surfaceHigh, secondary, 0.30f), 4.8f)
+    return darkColorScheme(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = primary.copy(alpha = 0.26f),
+        onPrimaryContainer = onPrimaryContainer,
+        secondary = secondary,
+        onSecondary = onSecondary,
+        secondaryContainer = secondary.copy(alpha = 0.30f),
+        onSecondaryContainer = onSecondaryContainer,
+        tertiary = tertiary,
+        background = bg,
+        surface = bg,
+        surfaceContainer = if (amoled) Color.Black else Color(0xFF1E1B24),
+        surfaceContainerLow = if (amoled) Color.Black else Color(0xFF19171D),
+        surfaceContainerLowest = if (amoled) Color.Black else Color(0xFF0F0D13),
+        surfaceContainerHigh = surfaceHigh,
+        surfaceContainerHighest = if (amoled) Color(0xFF201E26) else Color(0xFF332F39),
+        surfaceVariant = if (amoled) Color(0xFF1A1A1E) else Color(0xFF3B3842),
+        onSurface = Color(0xFFE6E1E5),
+        onSurfaceVariant = Color(0xFFCAC4D0),
+    )
+}
 
 private fun createMonochromeLightPalette() = lightColorScheme(
     primary = Color(0xFF18181B),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE4E4E7),
+    primaryContainer = Color(0xFFD4D4D8),
     onPrimaryContainer = Color(0xFF09090B),
     secondary = Color(0xFF3F3F46),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF4F4F5),
-    onSecondaryContainer = Color(0xFF18181B),
+    secondaryContainer = Color(0xFFD4D4D8),
+    onSecondaryContainer = Color(0xFF09090B),
     tertiary = Color(0xFF71717A),
     onTertiary = Color.White,
     background = Color(0xFFFAFAFA),
     surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFF4F4F5),
+    surfaceVariant = Color(0xFFF0F0F2),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF7F7F8),
+    surfaceContainer = Color(0xFFF2F2F4),
     surfaceContainerHigh = Color(0xFFEAEAEA),
-    surfaceContainerHighest = Color(0xFFE4E4E7),
+    surfaceContainerHighest = Color(0xFFE0E0E4),
     onSurface = Color(0xFF09090B),
     onSurfaceVariant = Color(0xFF52525B),
     outline = Color(0xFFD4D4D8),
@@ -73,12 +97,12 @@ private fun createMonochromeLightPalette() = lightColorScheme(
 private fun createMonochromeDarkPalette(amoled: Boolean) = darkColorScheme(
     primary = Color(0xFFF4F4F5),
     onPrimary = Color(0xFF09090B),
-    primaryContainer = Color(0xFF27272A),
+    primaryContainer = if (amoled) Color(0xFF2E2E33) else Color(0xFF3F3F46),
     onPrimaryContainer = Color(0xFFFAFAFA),
     secondary = Color(0xFFD4D4D8),
     onSecondary = Color(0xFF18181B),
-    secondaryContainer = if (amoled) Color(0xFF141414) else Color(0xFF202023),
-    onSecondaryContainer = Color(0xFFE4E4E7),
+    secondaryContainer = if (amoled) Color(0xFF2E2E33) else Color(0xFF3F3F46),
+    onSecondaryContainer = Color(0xFFFAFAFA),
     tertiary = Color(0xFFA1A1AA),
     onTertiary = Color(0xFF09090B),
     background = if (amoled) Color.Black else Color(0xFF09090B),
@@ -88,7 +112,7 @@ private fun createMonochromeDarkPalette(amoled: Boolean) = darkColorScheme(
     surfaceContainerLowest = if (amoled) Color.Black else Color(0xFF060608),
     surfaceContainerHigh = if (amoled) Color(0xFF1C1C1F) else Color(0xFF27272A),
     surfaceContainerHighest = if (amoled) Color(0xFF242428) else Color(0xFF323238),
-    surfaceVariant = if (amoled) Color(0xFF141414) else Color(0xFF18181B),
+    surfaceVariant = if (amoled) Color(0xFF1A1A1E) else Color(0xFF232328),
     onSurface = Color(0xFFFAFAFA),
     onSurfaceVariant = Color(0xFFA1A1AA),
     outline = Color(0xFF3F3F46),

@@ -100,7 +100,6 @@
 
     <!-- Dialogs -->
     <string name="empty_trash_dialog_title">¿Vaciar la papelera?</string>
-    <string name="empty_trash_dialog_desc">¿Eliminar permanentemente %1$d elemento%2$s de tu dispositivo? Esta acción no se puede deshacer.</string>
     <string name="dialog_empty_trash_title">¿Vaciar la papelera?</string>
     <string name="dialog_empty_trash_message">¿Eliminar permanentemente %1$d elemento(s) de tu dispositivo? Esta acción no se puede deshacer.</string>
     <string name="dialog_empty_trash_confirm">Vaciar papelera</string>
@@ -1085,9 +1084,9 @@
     <string name="folder_filter_mode_blacklist">Excluir</string>
     <string name="folder_filter_mode_whitelist">Incluir solo</string>
     <string name="folder_filter_blacklist_hint">Los medios de estas carpetas y de sus subcarpetas se ocultan de la galería.</string>
-    <string name="folder_filter_whitelist_hint">Solo se muestran los medios de estas carpetas y de sus subcarpetas. Mientras esté vacío, se muestran todas las carpetas.</string>
+    <string name="folder_filter_whitelist_hint">Solo se muestran los archivos de estas carpetas y sus subcarpetas. Mientras la lista esté vacía, la galería no muestra fotos.</string>
     <string name="empty_folder_filter">El filtro de carpetas oculta todas las fotos. Cámbialo en los ajustes del filtro de carpetas</string>
-    <string name="no_whitelisted_folders">Aún no hay carpetas permitidas: ahora mismo se muestran todas.</string>
+    <string name="no_whitelisted_folders">Aún no hay carpetas permitidas — la galería no muestra fotos hasta que añadas una.</string>
     <string name="dialog_add_whitelisted_folder_title">Permitir carpeta</string>
     <string name="dialog_choose_album_to_whitelist_title">Elegir álbum que incluir</string>
     <string name="whitelist_option_choose_album">Elegir álbum que incluir</string>
@@ -1147,4 +1146,15 @@
     <string name="toast_edited_saved_vault">Copia guardada en la carpeta bloqueada</string>
     <string name="toast_edited_overwritten_vault">Actualizado en la carpeta bloqueada</string>
     <string name="editor_vault_save_hint">Guardado en privado dentro de la carpeta bloqueada</string>
+    <plurals name="empty_trash_dialog_desc">
+        <item quantity="one">¿Eliminar permanentemente %d elemento de tu dispositivo? Esta acción no se puede deshacer.</item>
+        <item quantity="other">¿Eliminar permanentemente los %d elementos de tu dispositivo? Esta acción no se puede deshacer.</item>
+    </plurals>
+    <string name="empty_folder_filter_no_folders">La lista blanca está vacía — añade una carpeta en el filtro de carpetas</string>
+    <string name="folder_op_access_title">Se necesita acceso a todos los archivos</string>
+    <string name="folder_op_access_desc">Mover, copiar, renombrar o eliminar en el explorador de carpetas requiere acceso a todos los archivos.</string>
+    <string name="toast_folder_move_original_left">Copiado, pero no se pudo eliminar el original — revisa los permisos</string>
+    <string name="toast_folder_op_no_access">Permiso denegado — concede acceso a todos los archivos</string>
+    <string name="toast_folder_op_no_space">No hay suficiente espacio de almacenamiento</string>
+    <string name="toast_rename_name_taken">Ya existe un archivo con este nombre</string>
 </resources>

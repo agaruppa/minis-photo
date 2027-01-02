@@ -100,7 +100,6 @@
 
     <!-- Dialogs -->
     <string name="empty_trash_dialog_title">Очистить корзину?</string>
-    <string name="empty_trash_dialog_desc">Навсегда удалить все объекты (%1$d%2$s) с устройства? Это действие нельзя отменить.</string>
     <string name="dialog_empty_trash_title">Очистить корзину?</string>
     <string name="dialog_empty_trash_message">Навсегда удалить все объекты (%1$d шт.) с устройства? Это действие нельзя отменить.</string>
     <string name="dialog_empty_trash_confirm">Очистить корзину</string>
@@ -1154,4 +1153,10 @@
     <string name="toast_edited_saved_vault">Копия сохранена в «Скрытой папке»</string>
     <string name="toast_edited_overwritten_vault">Обновлено в «Скрытой папке»</string>
     <string name="editor_vault_save_hint">Сохранено приватно в «Скрытой папке»</string>
+    <plurals name="empty_trash_dialog_desc">
+        <item quantity="one">Навсегда удалить %d объект с устройства? Это действие нельзя отменить.</item>
+        <item quantity="few">Навсегда удалить %d объекта с устройства? Это действие нельзя отменить.</item>
+        <item quantity="many">Навсегда удалить %d объектов с устройства? Это действие нельзя отменить.</item>
+        <item quantity="other">Навсегда удалить %d объектов с устройства? Это действие нельзя отменить.</item>
+    </plurals>
 </resources>

@@ -374,8 +374,14 @@ internal fun ZoomablePhoto(
         "${image.dateModified}_${image.sizeBytes}_${image.width}x${image.height}_${image.orientation}_r$liveRevision"
     }
 
-    val imageRequest: ImageRequest = remember(image.id, displayUri, contentVersionKey) {
+    val isPrivateVault = remember(image.id, image.path) {
+        image.id < 0L || (image.path.isNotBlank() && image.path.startsWith(context.filesDir.absolutePath))
+    }
+    val imageRequest: ImageRequest = remember(image.id, displayUri, contentVersionKey, isPrivateVault) {
         val reqBuilder = ImageRequest.Builder(context).data(displayUri)
+        if (isPrivateVault) {
+            reqBuilder.diskCachePolicy(coil3.request.CachePolicy.DISABLED)
+        }
         if (image.isSvg) {
             val metrics = context.resources.displayMetrics
             val maxScreen = maxOf(metrics.widthPixels, metrics.heightPixels, 2560)
@@ -383,13 +389,20 @@ internal fun ZoomablePhoto(
             reqBuilder.size(targetDim, targetDim)
                 .precision(Precision.INEXACT)
                 .memoryCacheKey("viewer_svg_${displayUri}_${contentVersionKey}_${targetDim}")
-                .diskCacheKey("viewer_svg_${displayUri}_${contentVersionKey}_${targetDim}")
+            if (!isPrivateVault) {
+                reqBuilder.diskCacheKey("viewer_svg_${displayUri}_${contentVersionKey}_${targetDim}")
+            }
         } else {
             val targetSize = viewerImageSize(context, image)
+            val preloadSize = viewerPreloadSize(context, image)
+            val preloadVersionKey = "${image.dateModified}_${image.sizeBytes}_${image.width}x${image.height}_${image.orientation}"
             reqBuilder.size(targetSize)
                 .precision(Precision.INEXACT)
                 .memoryCacheKey("viewer_${displayUri}_${contentVersionKey}_${targetSize}")
-                .diskCacheKey("viewer_${displayUri}_${contentVersionKey}_${targetSize}")
+                .placeholderMemoryCacheKey("viewer_preload_${displayUri}_${preloadVersionKey}_${preloadSize}")
+            if (!isPrivateVault) {
+                reqBuilder.diskCacheKey("viewer_${displayUri}_${contentVersionKey}_${targetSize}")
+            }
         }
         reqBuilder.build()
     }
@@ -610,14 +623,26 @@ internal fun ZoomablePhoto(
             // Short debounce so fast pinches/flings coalesce cleanly without redundant decodes.
             delay(if (currentTile == null) 35L else 70L)
 
-            val holder = regionDecoder ?: withContext(Dispatchers.IO) {
-                ViewerRegionDecoderHolder.open(context, displayUri, image.path)
-            }.also { opened ->
+            val holder = regionDecoder ?: run {
+                var opened: ViewerRegionDecoderHolder? = null
+                try {
+                    opened = withContext(Dispatchers.IO) {
+                        ViewerRegionDecoderHolder.open(context, displayUri, image.path)
+                    }
+                    if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == false) {
+                        opened?.close()
+                        return@collectLatest
+                    }
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    opened?.close()
+                    throw ce
+                }
                 if (opened == null) {
                     regionDecoderUnavailable = true
                 } else {
                     regionDecoder = opened
                 }
+                opened
             } ?: return@collectLatest
 
             // If the source image isn't meaningfully larger than the Coil-decoded bitmap,
@@ -1114,6 +1139,7 @@ internal fun ZoomablePhoto(
                             playerView.player = motionPlayer
                             playerView.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                         },
+                        onRelease = { playerView -> playerView.player = null },
                         modifier = Modifier
                             .padding(start = lDp, top = tDp)
                             .size(width = wDp, height = hDp),
@@ -1134,6 +1160,7 @@ internal fun ZoomablePhoto(
                         }
                     },
                     update = { playerView -> playerView.player = motionPlayer },
+                    onRelease = { playerView -> playerView.player = null },
                     modifier = Modifier.fillMaxSize(),
                 )
                 Box(

@@ -256,11 +256,15 @@ fun VideoPage(
         }
     }
 
-    DisposableEffect(active) {
+    DisposableEffect(active, media.uri) {
         onDispose {
             if (active) {
                 playing = false
-                engine.player.pause()
+                // Only pause the shared engine if it is still playing THIS page's video,
+                // preventing a swiped-out page's onDispose from pausing the newly active video.
+                if (engine.player.currentMediaItem?.localConfiguration?.uri == media.uri) {
+                    engine.player.pause()
+                }
                 activity?.let { act ->
                     val lp = act.window.attributes
                     if (lp.screenBrightness != WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
@@ -308,18 +312,32 @@ fun VideoPage(
         }.takeIf { it.isFinite() && it > 0f }
         if (fetched != null) displayAspect = fetched
     }
+    val scrubRetriever = remember(media.uri) { mutableStateOf<MediaMetadataRetriever?>(null) }
+    DisposableEffect(scrubbing, media.uri) {
+        if (!scrubbing) {
+            scrubRetriever.value?.let { runCatching { it.release() } }
+            scrubRetriever.value = null
+            preview = null
+        }
+        onDispose {
+            scrubRetriever.value?.let { runCatching { it.release() } }
+            scrubRetriever.value = null
+        }
+    }
     LaunchedEffect(scrubbing, progress) {
         if (scrubbing) {
             delay(90)
             val positionUs = (progress * duration()).toLong() * 1_000
-            preview = withContext(io.github.agaruppa.minisphoto.ui.VideoThumbnailDispatcher) {
-                val retriever = MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(context, media.uri)
+            val nextFrame = withContext(io.github.agaruppa.minisphoto.ui.VideoThumbnailDispatcher) {
+                val retriever = scrubRetriever.value ?: MediaMetadataRetriever().apply {
+                    runCatching { setDataSource(context, media.uri) }
+                }.also { scrubRetriever.value = it }
+                runCatching {
                     if (Build.VERSION.SDK_INT >= 27) retriever.getScaledFrameAtTime(positionUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 180)
                     else retriever.getFrameAtTime(positionUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                } catch (_: Exception) { null } finally { runCatching { retriever.release() } }
+                }.getOrNull()
             }
+            preview = nextFrame
         }
     }
     LaunchedEffect(gestureFeedback) {

@@ -148,12 +148,16 @@ private fun hasMediaPermission(context: android.content.Context): Boolean {
     fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PermissionChecker.PERMISSION_GRANTED
     return when {
         Build.VERSION.SDK_INT >= 34 -> {
-            // On Android 14+, user may choose "Select photos" which grants
-            // READ_MEDIA_VISUAL_USER_SELECTED without the full media permissions.
             (granted(Manifest.permission.READ_MEDIA_IMAGES) && granted(Manifest.permission.READ_MEDIA_VIDEO)) ||
-            granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+                granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
         }
-        else -> mediaPermissions().all { granted(it) }
+        Build.VERSION.SDK_INT >= 33 -> {
+            granted(Manifest.permission.READ_MEDIA_IMAGES) && granted(Manifest.permission.READ_MEDIA_VIDEO)
+        }
+        else -> {
+            // ACCESS_MEDIA_LOCATION is optional (GPS EXIF only) and must never lock users out of the app.
+            granted(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
     }
 }
 
@@ -669,15 +673,19 @@ internal fun GalleryApp(
                     hostActivity?.finish()
                 },
                 onDelete = { items, _ ->
-                    val deleted = items.any { item ->
-                        runCatching { context.contentResolver.delete(item.uri, null, null) > 0 }
-                            .onFailure { android.util.Log.w("MinisPhoto", "standalone delete failed", it) }
-                            .getOrDefault(false)
-                    }
-                    if (deleted) {
-                        standaloneExternalMedia = null
-                    } else {
-                        Toast.makeText(context, context.getString(R.string.toast_could_not_request_removal), Toast.LENGTH_SHORT).show()
+                    coroutineScope.launch {
+                        val deleted = withContext(Dispatchers.IO) {
+                            items.any { item ->
+                                runCatching { context.contentResolver.delete(item.uri, null, null) > 0 }
+                                    .onFailure { android.util.Log.w("MinisPhoto", "standalone delete failed", it) }
+                                    .getOrDefault(false)
+                            }
+                        }
+                        if (deleted) {
+                            standaloneExternalMedia = null
+                        } else {
+                            Toast.makeText(context, context.getString(R.string.toast_could_not_request_removal), Toast.LENGTH_SHORT).show()
+                        }
                     }
                 },
                 onRestore = { _, _ -> },

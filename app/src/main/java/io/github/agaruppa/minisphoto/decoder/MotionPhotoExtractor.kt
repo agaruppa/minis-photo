@@ -61,26 +61,73 @@ object MotionPhotoExtractor {
     private const val TAIL_SCAN_SIZE = 64 * 1024
 
     private val cache = LruCache<Long, MotionVideo>(64)
+    private val negativeCache = LruCache<Long, Boolean>(512)
+    private const val MAX_CACHE_FILES = 20
+    private const val MAX_CACHE_BYTES = 64L * 1024L * 1024L
 
     /** Cached extraction result, or null if [image] is not a motion photo. */
     fun detectMotionPhoto(context: Context, image: MediaImage): MotionVideo? {
         cache.get(image.id)?.let { return it }
-        val result = runCatching { extract(context, image) }.getOrNull() ?: return null
-        if (result != null) cache.put(image.id, result)
+        if (negativeCache.get(image.id) == true) return null
+        val result = runCatching { extract(context, image) }.getOrNull()
+        if (result != null) {
+            cache.put(image.id, result)
+            pruneMotionCache(context)
+        } else {
+            negativeCache.put(image.id, true)
+        }
         return result
     }
 
     /** Drop the cached entry for [imageId] (e.g. when the item is deleted). */
     fun evict(imageId: Long) {
         cache.remove(imageId)
+        negativeCache.remove(imageId)
     }
 
-    /** Clear the whole cache. */
+    /** Clear the whole cache and temporary extracted files. */
     fun clearCache() {
         cache.evictAll()
+        negativeCache.evictAll()
+    }
+
+    fun clearCacheFiles(context: Context) {
+        clearCache()
+        context.cacheDir.listFiles()?.forEach { f ->
+            if (f.isFile && (f.name.startsWith("motion_") || f.name.startsWith("livp_"))) {
+                runCatching { f.delete() }
+            }
+        }
+    }
+
+    private fun pruneMotionCache(context: Context) {
+        runCatching {
+            val files = context.cacheDir.listFiles { f ->
+                f.isFile && (f.name.startsWith("motion_") || f.name.startsWith("livp_"))
+            }?.sortedBy { it.lastModified() } ?: return
+            var totalBytes = files.sumOf { it.length() }
+            var remaining = files.size
+            for (f in files) {
+                if (remaining <= MAX_CACHE_FILES && totalBytes <= MAX_CACHE_BYTES) break
+                val len = f.length()
+                if (f.delete()) {
+                    totalBytes -= len
+                    remaining--
+                }
+            }
+        }
     }
 
     private fun extract(context: Context, image: MediaImage): MotionVideo? {
+        val lowerName = image.name.lowercase(java.util.Locale.ROOT)
+        val lowerMime = image.mimeType.lowercase(java.util.Locale.ROOT)
+        // Only JPEG, HEIC/HEIF, and Apple .livp can contain motion photos. Skip PNG/WebP/GIF/BMP/SVG/AVIF immediately.
+        val isCandidate = lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") ||
+            lowerName.endsWith(".heic") || lowerName.endsWith(".heif") ||
+            lowerName.endsWith(".livp") ||
+            lowerMime.contains("jpeg") || lowerMime.contains("heic") || lowerMime.contains("heif")
+        if (!isCandidate) return null
+
         val directFile = if (image.path.isNotBlank()) File(image.path) else null
         val useDirectFile = directFile != null && directFile.exists() && directFile.canRead()
 
@@ -264,6 +311,18 @@ object MotionPhotoExtractor {
         val xmp = cleanExif(exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_XMP))
             ?: return null
 
+        // Android 11+ Motion Photo (Google Camera / Pixel / Samsung HEIC+JPEG): Container:Directory Item with Semantic="MotionPhoto"
+        val motionItemIdx = xmp.indexOf("MotionPhoto", ignoreCase = true)
+        if (motionItemIdx >= 0) {
+            val window = xmp.substring(maxOf(0, motionItemIdx - 200), minOf(xmp.length, motionItemIdx + 400))
+            val lenStr = extractAttr(window, "Item:Length") ?: extractAttr(window, "Length")
+            val len = lenStr?.toLongOrNull()
+            if (len != null && len in 16 until fileLength) {
+                val start = fileLength - len
+                return copyVideoRange(context, image, openInput, directFile, start, fileLength)
+            }
+        }
+
         // Google "MicroVideo" (pre-Android 11): MicroVideoOffset = bytes from EOF to video start.
         val microOffset = extractAttr(xmp, "MicroVideoOffset")
             ?: extractAttr(xmp, "GCamera:MicroVideoOffset")
@@ -324,9 +383,13 @@ object MotionPhotoExtractor {
         directFile: File?,
     ): MotionVideo? {
         if (fileLength <= 0) return null
-        // Bounded head scan: the appended MP4's ftyp box sits right after the JPEG EOI marker.
-        // Cap at 16 MiB so very large files don't blow up memory; only reached for files that
-        // already passed the tail check (i.e. they look like motion photos, not plain JPEGs).
+        // Verify JPEG SOI (FF D8) before allocating a scan buffer so HEIC/non-JPEG files bail out immediately.
+        val header2 = ByteArray(2)
+        val hasJpegSoi = openInput()?.use { s ->
+            s.read(header2) == 2 && header2[0] == 0xFF.toByte() && header2[1] == 0xD8.toByte()
+        } ?: false
+        if (!hasJpegSoi) return null
+        // Bounded head scan: cap at 16 MiB for JPEG+MP4 trailers.
         val scanWindow = minOf(fileLength, 16L * 1024 * 1024).toInt()
         val buf = ByteArray(scanWindow)
         val read = openInput()?.use { stream ->

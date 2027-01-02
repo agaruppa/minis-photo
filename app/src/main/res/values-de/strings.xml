@@ -102,7 +102,6 @@
 
     <!-- Dialogs -->
     <string name="empty_trash_dialog_title">Papierkorb leeren?</string>
-    <string name="empty_trash_dialog_desc">Alle %1$d Element%2$s dauerhaft von deinem Gerät löschen? Dieser Vorgang kann nicht rückgängig gemacht werden.</string>
     <string name="dialog_empty_trash_title">Papierkorb leeren?</string>
     <string name="dialog_empty_trash_message">Alle %1$d Element(e) endgültig von deinem Gerät löschen? Dieser Vorgang kann nicht rückgängig gemacht werden.</string>
     <string name="dialog_empty_trash_confirm">Papierkorb leeren</string>
@@ -1085,9 +1084,9 @@
     <string name="folder_filter_mode_blacklist">Ausschließen</string>
     <string name="folder_filter_mode_whitelist">Nur diese einbeziehen</string>
     <string name="folder_filter_blacklist_hint">Medien in diesen Ordnern und ihren Unterordnern werden in der Galerie ausgeblendet.</string>
-    <string name="folder_filter_whitelist_hint">Nur Medien in diesen Ordnern und ihren Unterordnern werden angezeigt. Solange die Liste leer ist, werden alle Ordner angezeigt.</string>
+    <string name="folder_filter_whitelist_hint">Es werden nur Medien in diesen Ordnern und ihren Unterordnern angezeigt. Ist die Liste leer, zeigt die Galerie keine Fotos.</string>
     <string name="empty_folder_filter">Der Ordnerfilter blendet alle Fotos aus. Ändere ihn in den Einstellungen für den Ordnerfilter</string>
-    <string name="no_whitelisted_folders">Noch keine Ordner in der Positivliste — derzeit werden alle Ordner angezeigt.</string>
+    <string name="no_whitelisted_folders">Noch keine Ordner auf der Positivliste — die Galerie bleibt leer, bis du einen hinzufügst.</string>
     <string name="dialog_add_whitelisted_folder_title">Ordner in Positivliste aufnehmen</string>
     <string name="dialog_choose_album_to_whitelist_title">Album zum Einbeziehen wählen</string>
     <string name="whitelist_option_choose_album">Album zum Einbeziehen wählen</string>
@@ -1147,4 +1146,15 @@
     <string name="toast_edited_saved_vault">Kopie im gesperrten Ordner gespeichert</string>
     <string name="toast_edited_overwritten_vault">Im gesperrten Ordner aktualisiert</string>
     <string name="editor_vault_save_hint">Privat im gesperrten Ordner gespeichert</string>
+    <plurals name="empty_trash_dialog_desc">
+        <item quantity="one">%d Element dauerhaft vom Gerät löschen? Dies kann nicht rückgängig gemacht werden.</item>
+        <item quantity="other">Alle %d Elemente dauerhaft vom Gerät löschen? Dies kann nicht rückgängig gemacht werden.</item>
+    </plurals>
+    <string name="empty_folder_filter_no_folders">Positivliste ist leer — füge einen Ordner im Ordnerfilter hinzu</string>
+    <string name="folder_op_access_title">Zugriff auf alle Dateien erforderlich</string>
+    <string name="folder_op_access_desc">Zum Verschieben, Kopieren, Umbenennen oder Löschen im Ordnerbrowser wird der Zugriff auf alle Dateien benötigt.</string>
+    <string name="toast_folder_move_original_left">Kopiert, aber das Original konnte nicht gelöscht werden — Berechtigungen prüfen</string>
+    <string name="toast_folder_op_no_access">Zugriff verweigert — Zugriff auf alle Dateien gewähren</string>
+    <string name="toast_folder_op_no_space">Nicht genügend Speicherplatz</string>
+    <string name="toast_rename_name_taken">Eine Datei mit diesem Namen existiert bereits</string>
 </resources>

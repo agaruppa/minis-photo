@@ -263,6 +263,13 @@ private class AnimatedAvifDrawable(
             } finally {
                 decoder.release()
                 running = false
+                mainHandler.removeCallbacksAndMessages(null)
+                synchronized(frameLock) {
+                    while (spare.isNotEmpty()) {
+                        val b = spare.removeFirst()
+                        if (b !== frontBitmap && !b.isRecycled) b.recycle()
+                    }
+                }
             }
         }
     }
@@ -271,6 +278,7 @@ private class AnimatedAvifDrawable(
         running = false
         playbackJob?.cancel()
         playbackJob = null
+        mainHandler.removeCallbacksAndMessages(null)
     }
 
     override fun mutate(): Drawable {

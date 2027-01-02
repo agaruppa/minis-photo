@@ -87,10 +87,10 @@ object MinisPaletteProvider {
     }
 
     /**
-     * Подписка на изменения темы в лончере (ContentObserver на корень и на `v1/theme`,
-     * `notifyForDescendants = true`). При изменении кэш сбрасывается, палитра перечитывается,
-     * затем вызывается [onChange].
+     * Подписка на изменения темы в лончере (один ContentObserver на `ROOT_URI` с
+     * `notifyForDescendants = true`, который покрывает `v1/theme` без двойного срабатывания).
      */
+    @Synchronized
     fun observe(context: Context, onChange: () -> Unit) {
         val app = context.applicationContext
         if (observer != null) return
@@ -110,9 +110,24 @@ object MinisPaletteProvider {
         }
         val ok = runCatching {
             app.contentResolver.registerContentObserver(ROOT_URI, true, obs)
-            app.contentResolver.registerContentObserver(THEME_URI, true, obs)
         }.isSuccess
         if (ok) observer = obs else Log.w(TAG, "ContentObserver не зарегистрирован")
+    }
+
+    /**
+     * Самолечение подписки (например, из `MainActivity.onResume`): если лончер был установлен
+     * позже старта процесса или регистрация упала при холодном старте, повторяем `observe`
+     * и обновляем палитру при протухании кэша.
+     */
+    fun ensureObservedAndRefresh(context: Context) {
+        val app = context.applicationContext
+        if (observer == null) {
+            observe(app) { }
+        }
+        val at = prefs(app).getLong(KEY_AT, 0L)
+        if (!isFresh(at) || observer == null) {
+            scope.launch { runCatching { refresh(app) } }
+        }
     }
 
     /**

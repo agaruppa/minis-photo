@@ -100,7 +100,6 @@
 
     <!-- Dialogs -->
     <string name="empty_trash_dialog_title">清空回收站？</string>
-    <string name="empty_trash_dialog_desc">是否从设备中永久删除全部 %1$d 个项目%2$s？此操作无法撤销。</string>
     <string name="dialog_empty_trash_title">清空回收站？</string>
     <string name="dialog_empty_trash_message">是否从设备中永久删除全部 %1$d 个项目？此操作无法撤销。</string>
     <string name="dialog_empty_trash_confirm">清空回收站</string>
@@ -1089,9 +1088,9 @@
     <string name="folder_filter_mode_blacklist">排除</string>
     <string name="folder_filter_mode_whitelist">仅包含</string>
     <string name="folder_filter_blacklist_hint">这些文件夹及其子文件夹中的媒体会从图库中隐藏。</string>
-    <string name="folder_filter_whitelist_hint">仅显示这些文件夹及其子文件夹中的媒体。列表为空时，显示所有文件夹。</string>
+    <string name="folder_filter_whitelist_hint">仅显示这些文件夹及其子文件夹中的媒体。列表为空时，图库不显示照片。</string>
     <string name="empty_folder_filter">文件夹筛选隐藏了所有照片。请在文件夹筛选设置中更改</string>
-    <string name="no_whitelisted_folders">尚无白名单文件夹 —— 当前显示所有文件夹。</string>
+    <string name="no_whitelisted_folders">尚未添加白名单文件夹 — 在添加之前图库不会显示照片。</string>
     <string name="dialog_add_whitelisted_folder_title">加入白名单的文件夹</string>
     <string name="dialog_choose_album_to_whitelist_title">选择要包含的相册</string>
     <string name="whitelist_option_choose_album">选择要包含的相册</string>
@@ -1151,4 +1150,14 @@
     <string name="toast_edited_saved_vault">已在私密相册中保存副本</string>
     <string name="toast_edited_overwritten_vault">已在私密相册中更新</string>
     <string name="editor_vault_save_hint">已私密保存在私密相册中</string>
+    <plurals name="empty_trash_dialog_desc">
+        <item quantity="other">确定要从设备中永久删除全部 %d 个项目吗？此操作无法撤销。</item>
+    </plurals>
+    <string name="empty_folder_filter_no_folders">白名单为空 — 请在文件夹过滤设置中添加文件夹</string>
+    <string name="folder_op_access_title">需要访问所有文件的权限</string>
+    <string name="folder_op_access_desc">在文件夹浏览器中移动、复制、重命名或删除文件需要“所有文件访问”权限。</string>
+    <string name="toast_folder_move_original_left">已复制，但无法删除原文件 — 请检查权限</string>
+    <string name="toast_folder_op_no_access">权限被拒绝 — 请授予所有文件访问权限</string>
+    <string name="toast_folder_op_no_space">存储空间不足</string>
+    <string name="toast_rename_name_taken">已存在同名文件</string>
 </resources>

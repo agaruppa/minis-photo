@@ -100,7 +100,6 @@
 
     <!-- Dialogs -->
     <string name="empty_trash_dialog_title">Çöp Kutusu Boşaltılsın mı?</string>
-    <string name="empty_trash_dialog_desc">Cihazınızdaki %1$d öge%2$s kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</string>
     <string name="dialog_empty_trash_title">Çöp Kutusu Boşaltılsın mı?</string>
     <string name="dialog_empty_trash_message">Cihazınızdaki %1$d öge kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</string>
     <string name="dialog_empty_trash_confirm">Çöp Kutusunu Boşalt</string>
@@ -1085,9 +1084,9 @@
     <string name="folder_filter_mode_blacklist">Hariç tut</string>
     <string name="folder_filter_mode_whitelist">Yalnızca dahil et</string>
     <string name="folder_filter_blacklist_hint">Bu klasörlerdeki ve alt klasörlerindeki medya galeriden gizlenir.</string>
-    <string name="folder_filter_whitelist_hint">Yalnızca bu klasörlerdeki ve alt klasörlerindeki medya gösterilir. Liste boşken tüm klasörler gösterilir.</string>
+    <string name="folder_filter_whitelist_hint">Yalnızca bu klasörlerdeki ve alt klasörlerindeki medyalar gösterilir. Liste boşken galeri fotoğraf göstermez.</string>
     <string name="empty_folder_filter">Klasör filtresi tüm fotoğrafları gizliyor. Klasör filtresi ayarlarından değiştirin</string>
-    <string name="no_whitelisted_folders">Henüz listede klasör yok — şu anda tüm klasörler gösteriliyor.</string>
+    <string name="no_whitelisted_folders">Henüz beyaz listeye alınmış klasör yok — bir klasör ekleyene kadar galeri boş kalır.</string>
     <string name="dialog_add_whitelisted_folder_title">Klasörü listeye ekle</string>
     <string name="dialog_choose_album_to_whitelist_title">Dahil edilecek albümü seç</string>
     <string name="whitelist_option_choose_album">Dahil edilecek albümü seç</string>
@@ -1147,4 +1146,15 @@
     <string name="toast_edited_saved_vault">Kopya Kilitli Klasöre kaydedildi</string>
     <string name="toast_edited_overwritten_vault">Kilitli Klasörde güncellendi</string>
     <string name="editor_vault_save_hint">Kilitli Klasör içinde özel olarak kaydedildi</string>
+    <plurals name="empty_trash_dialog_desc">
+        <item quantity="one">%d öge cihazınızdan kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</item>
+        <item quantity="other">%d ögenin tümü cihazınızdan kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</item>
+    </plurals>
+    <string name="empty_folder_filter_no_folders">Beyaz liste boş — Klasör filtresi ayarlarından bir klasör ekleyin</string>
+    <string name="folder_op_access_title">Tüm dosyalara erişim gerekli</string>
+    <string name="folder_op_access_desc">Klasör tarayıcısında taşıma, kopyalama, yeniden adlandırma veya silme için tüm dosyalara erişim izni gerekir.</string>
+    <string name="toast_folder_move_original_left">Kopyalandı ancak orijinal silinemedi — izinleri kontrol edin</string>
+    <string name="toast_folder_op_no_access">Erişim reddedildi — tüm dosyalara erişim izni verin</string>
+    <string name="toast_folder_op_no_space">Yeterli depolama alanı yok</string>
+    <string name="toast_rename_name_taken">Bu adla bir dosya zaten var</string>
 </resources>

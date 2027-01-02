@@ -104,7 +104,6 @@
     
     <!--  Dialogs  -->
     <string name="empty_trash_dialog_title">Opróżnić kosz?</string>
-    <string name="empty_trash_dialog_desc">Trwale usunąć wszystkie elementy (%1$d%2$s) z urządzenia? Tej operacji nie można cofnąć.</string>
     <string name="dialog_empty_trash_title">Opróżnić kosz?</string>
     <string name="dialog_empty_trash_message">Trwale usunąć wszystkie elementy (%1$d) z urządzenia? Tej operacji nie można cofnąć.</string>
     <string name="dialog_empty_trash_confirm">Opróżnij kosz</string>
@@ -1122,9 +1121,9 @@
     <string name="folder_filter_mode_blacklist">Wykluczaj</string>
     <string name="folder_filter_mode_whitelist">Tylko wybrane</string>
     <string name="folder_filter_blacklist_hint">Multimedia z tych folderów i ich podfolderów są ukryte w galerii.</string>
-    <string name="folder_filter_whitelist_hint">Pokazywane są tylko multimedia z tych folderów i ich podfolderów. Dopóki lista jest pusta, pokazywane są wszystkie foldery.</string>
+    <string name="folder_filter_whitelist_hint">Wyświetlane są tylko multimedia z tych folderów i podfolderów. Gdy lista jest pusta, galeria nie pokazuje zdjęć.</string>
     <string name="empty_folder_filter">Filtr folderów ukrywa wszystkie zdjęcia. Zmień go w ustawieniach filtra folderów</string>
-    <string name="no_whitelisted_folders">Brak folderów na liście dozwolonych — teraz pokazywane są wszystkie foldery.</string>
+    <string name="no_whitelisted_folders">Brak dozwolonych folderów — galeria pozostanie pusta, dopóki nie dodasz folderu.</string>
     <string name="dialog_add_whitelisted_folder_title">Dodaj folder do listy dozwolonych</string>
     <string name="dialog_choose_album_to_whitelist_title">Wybierz album do uwzględnienia</string>
     <string name="whitelist_option_choose_album">Wybierz album do uwzględnienia</string>
@@ -1184,4 +1183,17 @@
     <string name="toast_edited_saved_vault">Zapisano kopię w Zablokowanych</string>
     <string name="toast_edited_overwritten_vault">Zaktualizowano w Zablokowanych</string>
     <string name="editor_vault_save_hint">Zapisano prywatnie w Zablokowanych</string>
+    <plurals name="empty_trash_dialog_desc">
+        <item quantity="one">Trwale usunąć %d element z urządzenia? Tej operacji nie można cofnąć.</item>
+        <item quantity="few">Trwale usunąć %d elementy z urządzenia? Tej operacji nie można cofnąć.</item>
+        <item quantity="many">Trwale usunąć %d elementów z urządzenia? Tej operacji nie można cofnąć.</item>
+        <item quantity="other">Trwale usunąć %d elementów z urządzenia? Tej operacji nie można cofnąć.</item>
+    </plurals>
+    <string name="empty_folder_filter_no_folders">Biała lista jest pusta — dodaj folder w filtrze folderów</string>
+    <string name="folder_op_access_title">Wymagany dostęp do wszystkich plików</string>
+    <string name="folder_op_access_desc">Przenoszenie, kopiowanie, zmiana nazwy i usuwanie w przeglądarce folderów wymaga dostępu do wszystkich plików.</string>
+    <string name="toast_folder_move_original_left">Skopiowano, ale nie udało się usunąć oryginału — sprawdź uprawnienia</string>
+    <string name="toast_folder_op_no_access">Brak uprawnień — przyznaj dostęp do wszystkich plików</string>
+    <string name="toast_folder_op_no_space">Za mało miejsca w pamięci</string>
+    <string name="toast_rename_name_taken">Plik o tej nazwie już istnieje</string>
 </resources>

@@ -74,7 +74,26 @@ private val BadgeProbeDispatcher = Dispatchers.IO.limitedParallelism(2)
 @OptIn(ExperimentalCoroutinesApi::class)
 private val DiskCacheWriteDispatcher = Dispatchers.IO.limitedParallelism(1)
 
-private val DiskCacheScope = CoroutineScope(SupervisorJob() + DiskCacheWriteDispatcher)
+private data class DiskCacheWriteRequest(
+    val appContext: Context,
+    val image: MediaImage,
+    val targetSizePx: Int,
+    val bitmap: Bitmap,
+    val isHdr: Boolean,
+)
+
+private val DiskCacheWriteQueue = kotlinx.coroutines.channels.Channel<DiskCacheWriteRequest>(
+    capacity = 32,
+    onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+)
+
+private val DiskCacheScope = CoroutineScope(SupervisorJob() + DiskCacheWriteDispatcher).also { scope ->
+    scope.launch {
+        for (req in DiskCacheWriteQueue) {
+            DiskThumbnailCache.writeBlocking(req)
+        }
+    }
+}
 
 /**
  * Lightweight persistent disk thumbnail cache for non-private gallery media.
@@ -143,50 +162,59 @@ private object DiskThumbnailCache {
     fun writeAsync(context: Context, image: MediaImage, targetSizePx: Int, bitmap: Bitmap, isHdr: Boolean) {
         if (!isCacheable(context, image)) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE) return
-        val appContext = context.applicationContext
-        val hasAlpha = bitmap.hasAlpha()
-        val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Bitmap.CompressFormat.WEBP_LOSSY
-        } else {
-            @Suppress("DEPRECATION")
-            Bitmap.CompressFormat.WEBP
-        }
-        val quality = if (hasAlpha) 86 else 80
-        // Compress on the background writer thread; guard against recycled bitmaps.
-        DiskCacheScope.launch {
-            runCatching {
-                if (bitmap.isRecycled) return@launch
-                val dir = File(appContext.cacheDir, DIR_NAME)
-                if (!dir.exists()) dir.mkdirs()
-                val encoded = ByteArrayOutputStream(16_384)
-                val ok = bitmap.compress(format, quality, encoded)
-                if (!ok || encoded.size() == 0) return@launch
+        DiskCacheWriteQueue.trySend(
+            DiskCacheWriteRequest(
+                appContext = context.applicationContext,
+                image = image,
+                targetSizePx = targetSizePx,
+                bitmap = bitmap,
+                isHdr = isHdr,
+            )
+        )
+    }
 
-                val flags = (if (hasAlpha) FLAG_HAS_ALPHA else 0) or (if (isHdr) FLAG_IS_HDR else 0)
-                val header = ByteBuffer.allocate(HEADER_BYTES)
-                    .putInt(HEADER_MAGIC)
-                    .putLong(image.dateModified)
-                    .putLong(image.sizeBytes)
-                    .putInt(image.orientation)
-                    .putInt(flags)
-                    .array()
+    internal fun writeBlocking(req: DiskCacheWriteRequest) {
+        val (appContext, image, targetSizePx, bitmap, isHdr) = req
+        runCatching {
+            if (bitmap.isRecycled) return
+            val hasAlpha = bitmap.hasAlpha()
+            val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Bitmap.CompressFormat.WEBP_LOSSY
+            } else {
+                @Suppress("DEPRECATION")
+                Bitmap.CompressFormat.WEBP
+            }
+            val quality = if (hasAlpha) 86 else 80
+            val dir = File(appContext.cacheDir, DIR_NAME)
+            if (!dir.exists()) dir.mkdirs()
+            val encoded = ByteArrayOutputStream(16_384)
+            val ok = bitmap.compress(format, quality, encoded)
+            if (!ok || encoded.size() == 0) return
 
-                val target = File(dir, "${image.id}_${targetSizePx}.irt")
-                val tmp = File(dir, "${image.id}_${targetSizePx}.tmp")
-                FileOutputStream(tmp).use { out ->
-                    out.write(header)
-                    encoded.writeTo(out)
-                }
+            val flags = (if (hasAlpha) FLAG_HAS_ALPHA else 0) or (if (isHdr) FLAG_IS_HDR else 0)
+            val header = ByteBuffer.allocate(HEADER_BYTES)
+                .putInt(HEADER_MAGIC)
+                .putLong(image.dateModified)
+                .putLong(image.sizeBytes)
+                .putInt(image.orientation)
+                .putInt(flags)
+                .array()
+
+            val target = File(dir, "${image.id}_${targetSizePx}.irt")
+            val tmp = File(dir, "${image.id}_${targetSizePx}.tmp")
+            FileOutputStream(tmp).use { out ->
+                out.write(header)
+                encoded.writeTo(out)
+            }
+            if (!tmp.renameTo(target)) {
+                runCatching { target.delete() }
                 if (!tmp.renameTo(target)) {
-                    runCatching { target.delete() }
-                    if (!tmp.renameTo(target)) {
-                        runCatching { tmp.delete() }
-                    }
+                    runCatching { tmp.delete() }
                 }
-                if (writesSinceTrim.incrementAndGet() >= 150) {
-                    writesSinceTrim.set(0)
-                    trimIfNeeded(dir)
-                }
+            }
+            if (writesSinceTrim.incrementAndGet() >= 150) {
+                writesSinceTrim.set(0)
+                trimIfNeeded(dir)
             }
         }
     }
@@ -220,8 +248,8 @@ object ThumbnailCache {
     fun get(key: Long): Bitmap? = cache.get(key)
     fun put(key: Long, bitmap: Bitmap) = cache.put(key, bitmap)
 
-    // Must cover every size getThumbnailTargetSizePx can return, or stale entries survive remove().
-    private val bucketSizes = listOf(180, 256, 320, 384, 512, 768)
+    // Must cover every size requested across grid, albums, and filmstrip so remove() never leaks stale tiles.
+    private val bucketSizes = listOf(96, 128, 180, 256, 320, 384, 512, 768, 1080)
 
     fun cacheKeyFor(id: Long, targetSizePx: Int): Long =
         (id shl 16) xor (targetSizePx.toLong() and 0xFFFFL)
@@ -382,8 +410,11 @@ private fun loadThumbnail(context: Context, image: MediaImage, targetSizePx: Int
     val finalBitmap = bitmap ?: run {
         if (image.mimeType.contains("avif", ignoreCase = true) || image.name.endsWith(".avif", ignoreCase = true)) {
             runCatching {
+                val maxAvifThumbBytes = 24L * 1024L * 1024L
+                if (image.sizeBytes > maxAvifThumbBytes) return@runCatching null
                 val bytes = if (image.uri.scheme == "file" || image.path.startsWith(context.filesDir.absolutePath)) {
-                    File(image.path).readBytes()
+                    val f = File(image.path)
+                    if (f.length() > maxAvifThumbBytes) null else f.readBytes()
                 } else {
                     context.contentResolver.openInputStream(image.uri)?.use { it.readBytes() }
                 }
@@ -415,16 +446,21 @@ private fun loadThumbnail(context: Context, image: MediaImage, targetSizePx: Int
             }.getOrNull()
         } else if (image.isSvg) {
             runCatching {
-                val req = coil3.request.ImageRequest.Builder(context)
+                val isPrivate = image.id < 0L || image.path.startsWith(context.filesDir.absolutePath)
+                val reqBuilder = coil3.request.ImageRequest.Builder(context)
                     .data(image.uri)
                     .size(targetSizePx, targetSizePx)
-                    .build()
+                if (isPrivate) {
+                    reqBuilder.diskCachePolicy(coil3.request.CachePolicy.DISABLED)
+                }
                 val res = kotlinx.coroutines.runBlocking {
-                    coil3.SingletonImageLoader.get(context).execute(req)
+                    coil3.SingletonImageLoader.get(context).execute(reqBuilder.build())
                 }
                 (res.image as? coil3.BitmapImage)?.bitmap
             }.getOrNull()
-        } else if (!image.isVideo && !image.isRaw) {
+        } else if (image.isRaw) {
+            null
+        } else if (!image.isVideo) {
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     val source = if (image.path.isNotBlank() && File(image.path).exists()) {

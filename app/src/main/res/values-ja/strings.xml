@@ -100,7 +100,6 @@
 
     <!-- Dialogs -->
     <string name="empty_trash_dialog_title">ごみ箱を空にしますか？</string>
-    <string name="empty_trash_dialog_desc">デバイスからすべてのアイテム（%1$d 件%2$s）を完全に削除しますか？この操作は元に戻せません。</string>
     <string name="dialog_empty_trash_title">ごみ箱を空にしますか？</string>
     <string name="dialog_empty_trash_message">デバイスからすべてのアイテム（%1$d 件）を完全に削除しますか？この操作は元に戻せません。</string>
     <string name="dialog_empty_trash_confirm">ごみ箱を空にする</string>
@@ -1085,9 +1084,9 @@
     <string name="folder_filter_mode_blacklist">除外</string>
     <string name="folder_filter_mode_whitelist">指定したもののみ</string>
     <string name="folder_filter_blacklist_hint">これらのフォルダとサブフォルダのメディアはギャラリーに表示されません。</string>
-    <string name="folder_filter_whitelist_hint">これらのフォルダとサブフォルダのメディアだけが表示されます。空のときはすべてのフォルダが表示されます。</string>
+    <string name="folder_filter_whitelist_hint">これらのフォルダとサブフォルダ内のメディアのみ表示されます。リストが空の間、ギャラリーには写真が表示されません。</string>
     <string name="empty_folder_filter">フォルダフィルターがすべての写真を非表示にしています。フォルダフィルターの設定で変更してください</string>
-    <string name="no_whitelisted_folders">指定されたフォルダはまだありません — 現在はすべてのフォルダが表示されています。</string>
+    <string name="no_whitelisted_folders">許可フォルダがまだありません — 追加するまでギャラリーには写真が表示されません。</string>
     <string name="dialog_add_whitelisted_folder_title">フォルダを表示対象に追加</string>
     <string name="dialog_choose_album_to_whitelist_title">表示するアルバムを選択</string>
     <string name="whitelist_option_choose_album">表示するアルバムを選択</string>
@@ -1147,4 +1146,14 @@
     <string name="toast_edited_saved_vault">ロックされたフォルダにコピーを保存しました</string>
     <string name="toast_edited_overwritten_vault">ロックされたフォルダ内で更新しました</string>
     <string name="editor_vault_save_hint">ロックされたフォルダ内に非公開で保存しました</string>
+    <plurals name="empty_trash_dialog_desc">
+        <item quantity="other">デバイスから %d 件のアイテムを完全に削除しますか？この操作は元に戻せません。</item>
+    </plurals>
+    <string name="empty_folder_filter_no_folders">許可リストが空です — フォルダフィルタ設定でフォルダを追加してください</string>
+    <string name="folder_op_access_title">すべてのファイルへのアクセス権が必要です</string>
+    <string name="folder_op_access_desc">フォルダブラウザで移動・コピー・名前変更・削除を行うには、すべてのファイルへのアクセス権が必要です。</string>
+    <string name="toast_folder_move_original_left">コピーしましたが元ファイルを削除できませんでした — 権限を確認してください</string>
+    <string name="toast_folder_op_no_access">アクセスが拒否されました — すべてのファイルへのアクセス権を許可してください</string>
+    <string name="toast_folder_op_no_space">空き容量が不足しています</string>
+    <string name="toast_rename_name_taken">同じ名前のファイルがすでに存在します</string>
 </resources>

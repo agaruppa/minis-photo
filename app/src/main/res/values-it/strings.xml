@@ -100,7 +100,6 @@
 
     <!-- Dialogs -->
     <string name="empty_trash_dialog_title">Svuotare il cestino?</string>
-    <string name="empty_trash_dialog_desc">Vuoi eliminare definitivamente %1$d elemento/i%2$s dal dispositivo? L\'operazione non può essere annullata.</string>
     <string name="dialog_empty_trash_title">Svuotare il cestino?</string>
     <string name="dialog_empty_trash_message">Vuoi eliminare definitivamente %1$d elemento/i dal dispositivo? L\'operazione non può essere annullata.</string>
     <string name="dialog_empty_trash_confirm">Svuota cestino</string>
@@ -1085,9 +1084,9 @@
     <string name="folder_filter_mode_blacklist">Escludi</string>
     <string name="folder_filter_mode_whitelist">Includi solo</string>
     <string name="folder_filter_blacklist_hint">I media in queste cartelle e nelle loro sottocartelle sono nascosti dalla galleria.</string>
-    <string name="folder_filter_whitelist_hint">Sono mostrati solo i media in queste cartelle e nelle loro sottocartelle. Finché è vuoto, sono mostrate tutte le cartelle.</string>
+    <string name="folder_filter_whitelist_hint">Vengono mostrati solo i file in queste cartelle e sottocartelle. Finché l’elenco è vuoto, la galleria non mostra foto.</string>
     <string name="empty_folder_filter">Il filtro cartelle nasconde tutte le foto. Modificalo nelle impostazioni del filtro cartelle</string>
-    <string name="no_whitelisted_folders">Ancora nessuna cartella consentita: al momento sono mostrate tutte.</string>
+    <string name="no_whitelisted_folders">Nessuna cartella consentita — la galleria non mostra foto finché non ne aggiungi una.</string>
     <string name="dialog_add_whitelisted_folder_title">Consenti cartella</string>
     <string name="dialog_choose_album_to_whitelist_title">Scegli l\'album da includere</string>
     <string name="whitelist_option_choose_album">Scegli l\'album da includere</string>
@@ -1147,4 +1146,15 @@
     <string name="toast_edited_saved_vault">Copia salvata nella cartella bloccata</string>
     <string name="toast_edited_overwritten_vault">Aggiornato nella cartella bloccata</string>
     <string name="editor_vault_save_hint">Salvato privatamente nella cartella bloccata</string>
+    <plurals name="empty_trash_dialog_desc">
+        <item quantity="one">Eliminare definitivamente %d elemento dal dispositivo? Questa azione non può essere annullata.</item>
+        <item quantity="other">Eliminare definitivamente tutti i %d elementi dal dispositivo? Questa azione non può essere annullata.</item>
+    </plurals>
+    <string name="empty_folder_filter_no_folders">La lista consentita è vuota — aggiungi una cartella nel filtro cartelle</string>
+    <string name="folder_op_access_title">Accesso a tutti i file richiesto</string>
+    <string name="folder_op_access_desc">Spostare, copiare, rinominare o eliminare nel browser cartelle richiede l’accesso a tutti i file.</string>
+    <string name="toast_folder_move_original_left">Copiato, ma impossibile eliminare l’originale — controlla i permessi</string>
+    <string name="toast_folder_op_no_access">Accesso negato — concedi l’accesso a tutti i file</string>
+    <string name="toast_folder_op_no_space">Spazio di archiviazione insufficiente</string>
+    <string name="toast_rename_name_taken">Esiste già un file con questo nome</string>
 </resources>

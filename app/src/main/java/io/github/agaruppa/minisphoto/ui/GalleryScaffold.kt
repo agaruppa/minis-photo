@@ -109,7 +109,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
@@ -1136,22 +1135,13 @@ private fun GalleryScaffoldContent(
             }
         }
     }
-    val displayedMedia = remember(photoGridImages, fileSearchQuery) { filterMediaList(photoGridImages, fileSearchQuery) }
-    val displayedPhotos = remember(photoGridImages, fileSearchQuery) {
-        val allPhotos = photoGridImages.filterNot { it.isVideo }
-        filterMediaList(allPhotos, fileSearchQuery)
-    }
-    val displayedVideos = remember(photoGridImages, fileSearchQuery) {
-        val allVideos = photoGridImages.filter { it.isVideo }
-        filterMediaList(allVideos, fileSearchQuery)
-    }
-    val displayedItems = remember(mediaFilter, displayedMedia, displayedPhotos, displayedVideos) {
-        when (mediaFilter) {
-            0 -> displayedMedia
-            1 -> displayedPhotos
-            2 -> displayedVideos
-            else -> displayedMedia
+    val displayedItems = remember(photoGridImages, mediaFilter, fileSearchQuery) {
+        val scoped = when (mediaFilter) {
+            1 -> photoGridImages.filterNot { it.isVideo }
+            2 -> photoGridImages.filter { it.isVideo }
+            else -> photoGridImages
         }
+        filterMediaList(scoped, fileSearchQuery)
     }
     val effectiveAlbumMediaSort = selectedAlbum?.id?.let { albumMediaSortOverrides[it] } ?: albumMediaSort
     val displayedAlbumPhotos = remember(selectedAlbum, fileSearchQuery, effectiveAlbumMediaSort, settings.timelineDateSource) {
@@ -2255,7 +2245,7 @@ private fun GalleryScaffoldContent(
         error != null && images.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(error) }
         else -> HorizontalPager(
           state = tabPagerState,
-          beyondViewportPageCount = (visibleTabs.size - 1).coerceIn(0, 4),
+          beyondViewportPageCount = 1,
           userScrollEnabled = selectedIds.isEmpty() &&
               selectedId == null &&
               externalMedia == null &&
@@ -2345,7 +2335,9 @@ private fun GalleryScaffoldContent(
                       displayedAlbumPhotos, gridPadding, albumPhotoGridState, cellSize = activeGridCellSize, onCellSizeChange = activeOnCellSizeChange,
                       layoutMode = settings.photoGridLayout,
                       animateGifThumbnails = settings.animateGifThumbnails,
-                      showTimeline = settings.showTimelineHeaders && fileSearchQuery.isBlank(),
+                      showTimeline = settings.showTimelineHeaders &&
+                          fileSearchQuery.isBlank() &&
+                          (effectiveAlbumMediaSort == MediaSort.DATE_DESC || effectiveAlbumMediaSort == MediaSort.DATE_ASC),
                       timelineDateSource = settings.timelineDateSource,
                       timelineDateFormat = settings.timelineDateFormat,
                       customTimelineDateFormat = settings.customTimelineDateFormat,
@@ -2506,202 +2498,51 @@ private fun GalleryScaffoldContent(
                                 viewerSessionId += 1
                             },
                         )
-                        "memories" -> {
-                            val today = LocalDate.now()
-                            val memories = remember(images, today) { images.filter {
-                                val date = Instant.ofEpochMilli(it.dateTaken).atZone(ZoneId.systemDefault()).toLocalDate()
-                                date.year < today.year && date.month == today.month && date.dayOfMonth == today.dayOfMonth
-                            } }
-                            Column(Modifier.fillMaxSize().padding(padding)) {
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = !settings.dismissedMemoriesTip,
-                                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
-                                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
-                                ) {
-                                    Card(
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Notifications,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(
-                                                    text = stringResource(R.string.memories_tip_title),
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                                )
-                                                Text(
-                                                    text = stringResource(R.string.memories_tip_desc),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = { settingsPreferences.setDismissedMemoriesTip(true) },
-                                                modifier = Modifier.size(32.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Close,
-                                                    contentDescription = stringResource(R.string.action_close),
-                                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (memories.isEmpty()) EmptyState(stringResource(R.string.empty_memories), PaddingValues(0.dp)) else PhotoGrid(
-                                    memories, PaddingValues(0.dp), libraryGridState, cellSize = activeGridCellSize, onCellSizeChange = activeOnCellSizeChange, showTimeline = true,
-                                    layoutMode = settings.photoGridLayout,
-                                    animateGifThumbnails = settings.animateGifThumbnails,
-                                    timelineDateFormat = settings.timelineDateFormat,
-                                    customTimelineDateFormat = settings.customTimelineDateFormat,
-                                    useRelativeDates = settings.useRelativeDates,
-                                    showDayOfWeek = settings.showDayOfWeek,
-                                    cornerStyle = settings.cornerStyle,
-                                    gridSpacing = settings.gridSpacing,
-                                    showVideoDuration = settings.showVideoDurationBadge,
-                                    showFormatBadge = settings.showMediaFormatBadge,
-                                    showFileNames = settings.showFileNames,
-                                    showFastScrollbar = settings.showFastScrollbar,
-                                    selectedIds = selectedIds,
-                                    favorites = favorites,
-                                    onToggleSelection = ::toggleSelection,
-                                    onSetSelection = ::setSelection,
-                                    onSetBatchSelection = ::setBatchSelection,
-                                    onRegisterBoundsResolver = { boundsResolvers["memories"] = it },
-                                    onRegisterScrollToMedia = { scrollToResolvers["memories"] = it },
-                                ) {
-                                    if (selectedIds.isNotEmpty()) toggleSelection(it.id)
-                                    else { activeViewerSourceKey = "memories"; viewerImages = memories; selectedId = it.id; viewerSessionId += 1 }
-                                }
-                            }
-                        }
-                        "formats" -> {
-                            var formatFilter by remember { mutableStateOf(MediaFormatFilter.ALL) }
-                            val allVideos = remember(images) { images.filter { it.isVideo } }
-                            val allRaw = remember(images) { images.mapNotNull { if (it.isRaw) it else it.pairedRaw } }
-                            val allGifs = remember(images) { images.filter { it.isGif } }
-                            val allPanos = remember(images) { images.filter { it.isPanorama } }
-                            val allMotion = remember(images) { images.filter { it.isMotionPhoto } }
-                            val allSpecial = remember(allVideos, allRaw, allGifs, allPanos, allMotion, settings.timelineDateSource) {
-                                (allVideos + allRaw + allGifs + allPanos + allMotion)
-                                    .distinctBy { it.id }
-                                    .sortedWith(io.github.agaruppa.minisphoto.data.timelineComparator(settings.timelineDateSource))
-                            }
-                            val currentFiltered = when (formatFilter) {
-                                MediaFormatFilter.ALL -> allSpecial
-                                MediaFormatFilter.VIDEOS -> allVideos
-                                MediaFormatFilter.RAW -> allRaw
-                                MediaFormatFilter.GIF -> allGifs
-                                MediaFormatFilter.PANORAMA -> allPanos
-                                MediaFormatFilter.MOTION -> allMotion
-                            }
-
-                            if (allSpecial.isEmpty()) {
-                                EmptyState(stringResource(R.string.empty_special_formats), padding)
-                            } else {
-                                Column(Modifier.fillMaxSize().padding(padding)) {
-                                    LazyRow(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .nestedScroll(ConsumeHorizontalNestedScroll)
-                                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        item {
-                                            FilterChip(
-                                                selected = formatFilter == MediaFormatFilter.ALL,
-                                                onClick = { formatFilter = MediaFormatFilter.ALL },
-                                                label = { Text(stringResource(R.string.filter_all_count, allSpecial.size)) },
-                                            )
-                                        }
-                                        if (allVideos.isNotEmpty()) item {
-                                            FilterChip(
-                                                selected = formatFilter == MediaFormatFilter.VIDEOS,
-                                                onClick = { formatFilter = MediaFormatFilter.VIDEOS },
-                                                label = { Text(stringResource(R.string.filter_videos_count, allVideos.size)) },
-                                            )
-                                        }
-                                        if (allRaw.isNotEmpty()) item {
-                                            FilterChip(
-                                                selected = formatFilter == MediaFormatFilter.RAW,
-                                                onClick = { formatFilter = MediaFormatFilter.RAW },
-                                                label = { Text(stringResource(R.string.filter_raw_count, allRaw.size)) },
-                                            )
-                                        }
-                                        if (allGifs.isNotEmpty()) item {
-                                            FilterChip(
-                                                selected = formatFilter == MediaFormatFilter.GIF,
-                                                onClick = { formatFilter = MediaFormatFilter.GIF },
-                                                label = { Text(stringResource(R.string.filter_gifs_count, allGifs.size)) },
-                                            )
-                                        }
-                                        if (allPanos.isNotEmpty()) item {
-                                            FilterChip(
-                                                selected = formatFilter == MediaFormatFilter.PANORAMA,
-                                                onClick = { formatFilter = MediaFormatFilter.PANORAMA },
-                                                label = { Text(stringResource(R.string.filter_panoramas_count, allPanos.size)) },
-                                            )
-                                        }
-                                        if (allMotion.isNotEmpty()) item {
-                                            FilterChip(
-                                                selected = formatFilter == MediaFormatFilter.MOTION,
-                                                onClick = { formatFilter = MediaFormatFilter.MOTION },
-                                                label = { Text(stringResource(R.string.filter_motion_count, allMotion.size)) },
-                                            )
-                                        }
-                                    }
-                                    if (currentFiltered.isEmpty()) {
-                                        EmptyState(stringResource(R.string.empty_format_type, formatFilter.label), PaddingValues(0.dp))
-                                    } else {
-                                        PhotoGrid(
-                                            images = currentFiltered,
-                                            padding = PaddingValues(0.dp),
-                                            gridState = libraryGridState,
-                                            cellSize = activeGridCellSize,
-                                            onCellSizeChange = activeOnCellSizeChange,
-                                            layoutMode = settings.photoGridLayout,
-                                            animateGifThumbnails = settings.animateGifThumbnails,
-                                            timelineDateSource = settings.timelineDateSource,
-                                            cornerStyle = settings.cornerStyle,
-                                            gridSpacing = settings.gridSpacing,
-                                            showVideoDuration = settings.showVideoDurationBadge,
-                                            showFormatBadge = settings.showMediaFormatBadge,
-                                            showFileNames = settings.showFileNames,
-                                            showFastScrollbar = settings.showFastScrollbar,
-                                            selectedIds = selectedIds,
-                                            favorites = favorites,
-                                            onToggleSelection = if (onPick == null) ::toggleSelection else null,
-                                            onSetSelection = if (onPick == null) ::setSelection else null,
-                                            onSetBatchSelection = if (onPick == null) ::setBatchSelection else null,
-                                            onRegisterBoundsResolver = { boundsResolvers["formats"] = it },
-                                            onRegisterScrollToMedia = { scrollToResolvers["formats"] = it },
-                                        ) {
-                                            if (selectedIds.isNotEmpty()) toggleSelection(it.id)
-                                            else if (onPick != null) onPick(it)
-                                            else { activeViewerSourceKey = "formats"; viewerImages = currentFiltered; selectedId = it.id; viewerSessionId += 1 }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        "memories" -> GalleryMemoriesSection(
+                            images = images,
+                            settings = settings,
+                            settingsPreferences = settingsPreferences,
+                            padding = padding,
+                            gridState = libraryGridState,
+                            cellSize = activeGridCellSize,
+                            onCellSizeChange = activeOnCellSizeChange,
+                            selectedIds = selectedIds,
+                            favorites = favorites,
+                            onToggleSelection = ::toggleSelection,
+                            onSetSelection = ::setSelection,
+                            onSetBatchSelection = ::setBatchSelection,
+                            onSetDateSelection = ::setDateSelection,
+                            onRegisterBoundsResolver = { boundsResolvers["memories"] = it },
+                            onRegisterScrollToMedia = { scrollToResolvers["memories"] = it },
+                            onOpenMedia = { item, list ->
+                                activeViewerSourceKey = "memories"
+                                viewerImages = list
+                                selectedId = item.id
+                                viewerSessionId += 1
+                            },
+                        )
+                        "formats" -> GalleryFormatsSection(
+                            images = images,
+                            settings = settings,
+                            padding = padding,
+                            gridState = libraryGridState,
+                            cellSize = activeGridCellSize,
+                            onCellSizeChange = activeOnCellSizeChange,
+                            selectedIds = selectedIds,
+                            favorites = favorites,
+                            onPick = onPick,
+                            onToggleSelection = ::toggleSelection,
+                            onSetSelection = ::setSelection,
+                            onSetBatchSelection = ::setBatchSelection,
+                            onRegisterBoundsResolver = { boundsResolvers["formats"] = it },
+                            onRegisterScrollToMedia = { scrollToResolvers["formats"] = it },
+                            onOpenMedia = { item, list ->
+                                activeViewerSourceKey = "formats"
+                                viewerImages = list
+                                selectedId = item.id
+                                viewerSessionId += 1
+                            },
+                        )
                         "editor" -> {
                             val editable = remember(images) { images.filterNot { it.isVideo } }
                             if (editable.isEmpty()) EmptyState(stringResource(R.string.empty_editable), padding)
@@ -3145,7 +2986,7 @@ private fun GalleryScaffoldContent(
         AlertDialog(
             onDismissRequest = { confirmEmptyTrash = false },
             title = { Text(stringResource(R.string.empty_trash_dialog_title)) },
-            text = { Text(stringResource(R.string.empty_trash_dialog_desc, trashed.size, if (trashed.size != 1) "s" else "")) },
+            text = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.empty_trash_dialog_desc, trashed.size, trashed.size)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmEmptyTrash = false
@@ -3534,151 +3375,35 @@ private fun GalleryScaffoldContent(
         )
     }
 
-    externalMedia?.let { media ->
-        val extItems = remember(media, externalMediaList) {
-            if (externalMediaList.any { it.id == media.id }) externalMediaList else listOf(media)
-        }
-        val extInitialIndex = remember(media.id, extItems) {
-            extItems.indexOfFirst { it.id == media.id }.coerceAtLeast(0)
-        }
-        androidx.compose.runtime.key(viewerSessionId) {
-        PhotoViewer(
-            images = extItems,
-            initialPage = extInitialIndex,
-            favorites = favorites,
-            autoPlay = settings.autoPlayVideo,
-            loop = settings.loopVideo,
-            videoDoubleTapToZoom = settings.videoDoubleTapToZoom,
-            videoGestureControls = settings.videoGestureControls,
-            showViewerUserComments = settings.showViewerUserComments,
-            viewerHeaderStyle = settings.viewerHeaderStyle,
-            showViewerPageCount = settings.showViewerPageCount,
-            showViewerTime = settings.showViewerTime,
-            showFilmstrip = settings.showFilmstrip,
-            dismissedFilmstripTip = settings.dismissedFilmstripTip,
-            onDismissFilmstripTip = { settingsPreferences.setDismissedFilmstripTip(true) },
-            pinchToRotate = settings.pinchToRotate,
-            showImageRotateButton = settings.showImageRotateButton,
-            dismissedRotateTip = settings.dismissedRotateTip,
-            onDismissRotateTip = { settingsPreferences.setDismissedRotateTip(true) },
-            doubleTapZoomLevel = settings.doubleTapZoomLevel,
-            multiStageZoom = settings.multiStageZoom,
-            timelineDateFormat = settings.timelineDateFormat,
-            customTimelineDateFormat = settings.customTimelineDateFormat,
-            smartYearHiding = settings.smartYearHiding,
-            isLocked = false,
-            isInTrash = false,
-            confirmDeleteSetting = settings.confirmDelete,
-            deleteMode = settings.deleteMode,
-            secureSharingMode = settings.secureSharingMode,
-            onSetSecureSharingMode = { settingsPreferences.setSecureSharingMode(it) },
-            dismissedSecureSharingTip = settings.dismissedSecureSharingTip,
-            onDismissSecureSharingTip = { settingsPreferences.setDismissedSecureSharingTip(true) },
-            videoMuted = settings.videoMuted,
-            onSetVideoMuted = { settingsPreferences.setVideoMuted(it) },
-            preferredEditor = settings.preferredEditor,
-            preferredEditorComponent = settings.preferredEditorComponent,
-            lastUsedEditorId = settings.lastUsedEditorId,
-            preferredVideoEditorComponent = settings.preferredVideoEditorComponent,
-            lastUsedVideoEditorId = settings.lastUsedVideoEditorId,
-            onSetPreferredEditor = { settingsPreferences.setPreferredEditor(it) },
-            onSetPreferredExternalEditor = { settingsPreferences.setPreferredExternalEditor(it) },
-            onSetLastUsedEditorId = { settingsPreferences.setLastUsedEditorId(it) },
-            onSetPreferredVideoEditor = { settingsPreferences.setPreferredVideoEditorComponent(it) },
-            onSetLastUsedVideoEditorId = { settingsPreferences.setLastUsedVideoEditorId(it) },
-            availableAlbums = availableAlbums,
-            viewerBottomActions = settings.viewerBottomActions,
-            onSaveViewerBottomActions = { settingsPreferences.setViewerBottomActions(it) },
-            onToggleFavorite = { },
-            onClose = {
-                if (!exitExternalViewerIfNeeded()) {
-                    externalMedia = null
-                    externalMediaList = emptyList()
-                    activeViewerSourceKey = null
-                }
-            },
-            onRename = { renamedTarget, newName ->
-                onRenameMedia(renamedTarget, newName) { updated ->
-                    if (updated != null) {
-                        externalMediaList = externalMediaList.map { if (it.id == renamedTarget.id) updated else it }
-                        if (externalMedia?.id == renamedTarget.id) {
-                            externalMedia = updated
-                        }
-                        Toast.makeText(context, context.getString(R.string.toast_rename_success, updated.name), Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(context, R.string.toast_rename_failed, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            },
-            onDelete = { items, _ ->
-                val deletedIds = items.mapTo(HashSet()) { it.id }
-                items.forEach { item ->
-                    runCatching {
-                        val deletedRow = context.contentResolver.delete(item.uri, null, null) > 0
-                        if (!deletedRow && item.path.isNotBlank()) {
-                            java.io.File(item.path).delete()
-                        }
-                    }
-                }
-                val remaining = externalMediaList.filterNot { it.id in deletedIds }
-                if (remaining.isEmpty()) {
-                    externalMedia = null
-                    externalMediaList = emptyList()
-                    activeViewerSourceKey = null
-                    exitExternalViewerIfNeeded()
-                } else {
-                    externalMediaList = remaining
-                    if (externalMedia?.id in deletedIds) {
-                        externalMedia = remaining.first()
-                        viewerSessionId += 1
-                    }
-                }
-            },
-            onRestore = { _, _ -> },
-            onEditMetadata = { metaTarget, request ->
-                onEditMetadata(metaTarget, request) { updated ->
-                    if (updated != null) {
-                        externalMediaList = externalMediaList.map { if (it.id == metaTarget.id) updated else it }
-                        if (externalMedia?.id == metaTarget.id) {
-                            externalMedia = updated
-                        }
-                    }
-                }
-            },
-            onEdit = {
-                editorReturnExternalMedia = it
-                editorReturnViewerId = null
-                editorImage = it
-                externalMedia = null
-            },
-            onLock = { },
-            onUnlock = { },
-            onMoveToAlbum = { mediaList, dir, name, onDone ->
-                onMoveToAlbum(mediaList, dir, name) { result ->
-                    if (result.successCount > 0) {
-                        onTrashFeedbackChange(TrashFeedback(TrashFeedbackType.MOVED_TO_ALBUM, result.successCount, name))
-                        externalMedia = null
-                    } else {
-                        Toast.makeText(context, R.string.toast_could_not_move_media, Toast.LENGTH_SHORT).show()
-                    }
-                    onDone(result)
-                }
-            },
-            onCopyToAlbum = { mediaList, dir, name, onDone ->
-                onCopyToAlbum(mediaList, dir, name) { result ->
-                    if (result.successCount > 0) {
-                        onTrashFeedbackChange(TrashFeedback(TrashFeedbackType.COPIED_TO_ALBUM, result.successCount, name))
-                    } else {
-                        Toast.makeText(context, R.string.toast_could_not_copy_media, Toast.LENGTH_SHORT).show()
-                    }
-                    onDone(result)
-                }
-            },
-            getAlbumDir = getAlbumDir,
-            createAlbumDir = createAlbumDir,
-        )
-        }
-    }
+    GalleryExternalViewerHost(
+        externalMedia = externalMedia,
+        externalMediaList = externalMediaList,
+        viewerSessionId = viewerSessionId,
+        favorites = favorites,
+        settings = settings,
+        settingsPreferences = settingsPreferences,
+        availableAlbums = availableAlbums,
+        onExitExternalViewerIfNeeded = ::exitExternalViewerIfNeeded,
+        onUpdateExternalMedia = { cur, list ->
+            externalMedia = cur
+            externalMediaList = list
+        },
+        onClearViewerSourceKey = { activeViewerSourceKey = null },
+        onBumpViewerSession = { viewerSessionId += 1 },
+        onRenameMedia = onRenameMedia,
+        onEditMetadata = onEditMetadata,
+        onOpenEditor = {
+            editorReturnExternalMedia = it
+            editorReturnViewerId = null
+            editorImage = it
+            externalMedia = null
+        },
+        onMoveToAlbum = onMoveToAlbum,
+        onCopyToAlbum = onCopyToAlbum,
+        onTrashFeedbackChange = onTrashFeedbackChange,
+        getAlbumDir = getAlbumDir,
+        createAlbumDir = createAlbumDir,
+    )
 
     selectedId?.let { id ->
         val activeImages = viewerImages ?: images
@@ -3899,150 +3624,45 @@ private fun GalleryScaffoldContent(
             resolveTargetRect = { mediaId -> activeViewerSourceKey?.let { boundsResolvers[it]?.invoke(mediaId) } },
         ) }
     }
-    AnimatedVisibility(
-        visible = editorImage != null,
-        enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(220)) + slideInVertically(
-            initialOffsetY = { it / 10 },
-            animationSpec = androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-        ),
-        exit = fadeOut(animationSpec = androidx.compose.animation.core.tween(180)) + androidx.compose.animation.slideOutVertically(
-            targetOffsetY = { it / 10 },
-            animationSpec = androidx.compose.animation.core.tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-        )
-    ) {
-        editorImage?.let { image ->
-            EditorScreen(
-                image = image,
-                onClose = {
-                    editorImage = null
-                    if (externalEditOnly) {
-                        editorReturnViewerId = null
-                        editorReturnExternalMedia = null
-                        exitExternalViewerIfNeeded()
-                    } else {
-                        editorReturnViewerId?.let { returnId ->
-                            selectedId = returnId
-                            editorReturnViewerId = null
-                        }
-                        editorReturnExternalMedia?.let { returnExt ->
-                            externalMedia = returnExt
-                            editorReturnExternalMedia = null
-                        }
-                    }
-                },
-                onSaveVaultEdit = onSaveVaultEdit,
-                onSavedVault = { saved, overwritten, savedMedia ->
-                    val msg = if (!saved || savedMedia == null) {
-                        context.getString(R.string.toast_edited_failed)
-                    } else if (overwritten) {
-                        context.getString(R.string.toast_edited_overwritten_vault)
-                    } else {
-                        context.getString(R.string.toast_edited_saved_vault)
-                    }
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                    if (!saved || savedMedia == null) return@EditorScreen
-
-                    val returnId = editorReturnViewerId
+    GalleryEditorOverlayHost(
+        editorImage = editorImage,
+        externalEditOnly = externalEditOnly,
+        editorReturnViewerId = editorReturnViewerId,
+        editorReturnExternalMedia = editorReturnExternalMedia,
+        lockedIds = lockedIds,
+        viewerImages = viewerImages,
+        onCloseEditor = {
+            editorImage = null
+            if (externalEditOnly) {
+                editorReturnViewerId = null
+                editorReturnExternalMedia = null
+                exitExternalViewerIfNeeded()
+            } else {
+                editorReturnViewerId?.let { returnId ->
+                    selectedId = returnId
                     editorReturnViewerId = null
-                    editorReturnExternalMedia = null
-                    editorImage = null
-                    ThumbnailCache.remove(image.id)
-                    ThumbnailCache.remove(savedMedia.id)
-
-                    if (returnId != null) {
-                        val currentList = viewerImages
-                        if (overwritten) {
-                            viewerImages = currentList?.map { item ->
-                                if (item.id == savedMedia.id) savedMedia else item
-                            }
-                            selectedId = savedMedia.id
-                        } else {
-                            if (currentList != null && currentList.none { it.id == savedMedia.id }) {
-                                val origIdx = currentList.indexOfFirst { it.id == returnId }
-                                val updatedList = currentList.toMutableList()
-                                if (origIdx >= 0) updatedList.add(origIdx, savedMedia) else updatedList.add(0, savedMedia)
-                                viewerImages = updatedList
-                            }
-                            selectedId = savedMedia.id
-                        }
-                        viewerSessionId += 1
-                    }
-                },
-                onSaved = { saved, overwritten, savedUri ->
-                    val wasLegacyLocked = image.id in lockedIds
-                    val msg = if (!saved) {
-                        context.getString(R.string.toast_edited_failed)
-                    } else if (overwritten) {
-                        context.getString(R.string.toast_edited_overwritten)
-                    } else {
-                        context.getString(R.string.toast_edited_saved)
-                    }
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                    if (!saved) return@EditorScreen
-
-                    val returnId = editorReturnViewerId
-                    val returnExt = editorReturnExternalMedia
-                    editorReturnViewerId = null
-                    editorReturnExternalMedia = null
-                    editorImage = null
-                    ThumbnailCache.remove(image.id)
-
-                    if (externalEditOnly) {
-                        exitExternalViewerIfNeeded()
-                        return@EditorScreen
-                    }
-
-                    if (returnId != null) {
-                        // Immediately restore the viewer before async media ingestion so the grid never flashes.
-                        selectedId = returnId
-                        if (savedUri != null && onIngestSavedMedia != null) {
-                            tabScope.launch {
-                                val loaded = onIngestSavedMedia(savedUri)
-                                if (loaded != null) {
-                                    if (!overwritten && wasLegacyLocked && loaded.id > 0L) {
-                                        onSetLockedIds(setOf(loaded.id), true)
-                                    }
-                                    if (overwritten) {
-                                        viewerImages = viewerImages?.map { item ->
-                                            when {
-                                                item.id == loaded.id -> loaded.copy(pairedRaw = item.pairedRaw)
-                                                item.pairedRaw?.id == loaded.id -> item.copy(pairedRaw = loaded)
-                                                else -> item
-                                            }
-                                        }
-                                        selectedId = returnId
-                                    } else {
-                                        val currentList = viewerImages
-                                        if (currentList != null && currentList.none { it.id == loaded.id }) {
-                                            val origIdx = currentList.indexOfFirst { it.id == returnId || it.pairedRaw?.id == returnId }
-                                            if (origIdx >= 0) {
-                                                val updatedList = currentList.toMutableList()
-                                                updatedList.add(origIdx, loaded)
-                                                viewerImages = updatedList
-                                            }
-                                        }
-                                        selectedId = loaded.id
-                                    }
-                                    viewerSessionId += 1
-                                } else {
-                                    viewerSessionId += 1
-                                }
-                            }
-                        } else {
-                            if (savedUri != null) onSyncExternalUri?.invoke(savedUri)
-                            viewerSessionId += 1
-                        }
-                    } else if (returnExt != null) {
-                        if (savedUri != null) onSyncExternalUri?.invoke(savedUri)
-                        externalMedia = returnExt
-                        viewerSessionId += 1
-                    } else if (savedUri != null) {
-                        onSyncExternalUri?.invoke(savedUri)
-                    }
                 }
-            )
-        }
-    }
+                editorReturnExternalMedia?.let { returnExt ->
+                    externalMedia = returnExt
+                    editorReturnExternalMedia = null
+                }
+            }
+        },
+        onSaveVaultEdit = onSaveVaultEdit,
+        onIngestSavedMedia = onIngestSavedMedia,
+        onSetLockedIds = onSetLockedIds,
+        onSyncExternalUri = onSyncExternalUri,
+        onExitExternalViewerIfNeeded = ::exitExternalViewerIfNeeded,
+        onClearEditorAndReturnRefs = {
+            editorReturnViewerId = null
+            editorReturnExternalMedia = null
+            editorImage = null
+        },
+        onSetViewerImages = { viewerImages = it },
+        onSetSelectedId = { selectedId = it },
+        onSetExternalMedia = { externalMedia = it },
+        onBumpViewerSession = { viewerSessionId += 1 },
+    )
 
         AnimatedVisibility(
             visible = trashFeedback != null,
@@ -4226,7 +3846,7 @@ private fun AnimatedNavigationIcon(
 }
 
 @Composable
-private fun EmptyState(message: String, padding: PaddingValues) {
+internal fun EmptyState(message: String, padding: PaddingValues) {
     Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
         Text(message, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
