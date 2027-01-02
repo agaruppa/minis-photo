@@ -1055,7 +1055,7 @@
     <string name="settings_vault_backup_password_desc">Escolha uma palavra-passe forte para cifrar esta cópia do cofre. Se a esquecer, a cópia não poderá ser recuperada.</string>
     <string name="settings_vault_backup_password_label">Palavra-passe</string>
     <string name="settings_vault_backup_password_confirm_label">Confirmar palavra-passe</string>
-    <string name="settings_vault_backup_password_too_short">Use pelo menos 6 caracteres</string>
+    <string name="settings_vault_backup_password_too_short">Use pelo menos 8 caracteres</string>
     <string name="settings_vault_backup_password_mismatch">As palavras-passe não coincidem</string>
     <string name="settings_vault_backup_unlock_title">Desbloquear a cópia do cofre</string>
     <string name="settings_vault_backup_unlock_desc">Introduza a palavra-passe usada para cifrar este ficheiro do cofre. Os itens importados são reunidos no seu cofre e os duplicados são ignorados.</string>

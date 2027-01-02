@@ -1093,7 +1093,7 @@
     <string name="settings_vault_backup_password_desc">Choose a strong password to encrypt this Vault backup. If you forget it, the backup cannot be recovered.</string>
     <string name="settings_vault_backup_password_label">Password</string>
     <string name="settings_vault_backup_password_confirm_label">Confirm password</string>
-    <string name="settings_vault_backup_password_too_short">Use at least 6 characters</string>
+    <string name="settings_vault_backup_password_too_short">Use at least 8 characters</string>
     <string name="settings_vault_backup_password_mismatch">Passwords do not match</string>
     <string name="settings_vault_backup_unlock_title">Unlock Vault backup</string>
     <string name="settings_vault_backup_unlock_desc">Enter the password used to encrypt this Vault archive. Imported items are merged into your Vault and duplicates are skipped.</string>

@@ -1070,7 +1070,7 @@
     <string name="settings_vault_backup_password_desc">Choisissez un mot de passe robuste pour chiffrer cette sauvegarde du coffre. Si vous l\'oubliez, la sauvegarde ne pourra pas être récupérée.</string>
     <string name="settings_vault_backup_password_label">Mot de passe</string>
     <string name="settings_vault_backup_password_confirm_label">Confirmer le mot de passe</string>
-    <string name="settings_vault_backup_password_too_short">Utilisez au moins 6 caractères</string>
+    <string name="settings_vault_backup_password_too_short">Utilisez au moins 8 caractères</string>
     <string name="settings_vault_backup_password_mismatch">Les mots de passe ne correspondent pas</string>
     <string name="settings_vault_backup_unlock_title">Déverrouiller la sauvegarde du coffre</string>
     <string name="settings_vault_backup_unlock_desc">Saisissez le mot de passe utilisé pour chiffrer cette archive du coffre. Les éléments importés sont fusionnés dans votre coffre et les doublons sont ignorés.</string>

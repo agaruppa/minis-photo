@@ -5,39 +5,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForwardIos
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -46,127 +17,120 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.DisposableEffect
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import io.github.agaruppa.minisphoto.data.StorageAccess
-import android.provider.DocumentsContract
-import java.io.File
-import kotlinx.coroutines.launch
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FolderOff
-import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.LocationOff
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PhotoAlbum
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.ViewDay
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import io.github.agaruppa.minisphoto.ui.theme.MinisFilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Landscape
-import androidx.compose.material.icons.outlined.PhotoAlbum
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Videocam
-import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.agaruppa.minisphoto.BuildConfig
 import io.github.agaruppa.minisphoto.R
 import io.github.agaruppa.minisphoto.data.ALL_SELECTION_PILL_ACTIONS
+import io.github.agaruppa.minisphoto.data.ALL_VIEWER_BOTTOM_ACTIONS
 import io.github.agaruppa.minisphoto.data.AccentColor
+import io.github.agaruppa.minisphoto.data.AutoBackupManager
 import io.github.agaruppa.minisphoto.data.CornerStyle
 import io.github.agaruppa.minisphoto.data.DeleteMode
+import io.github.agaruppa.minisphoto.data.FolderFilterMode
 import io.github.agaruppa.minisphoto.data.GridSpacing
 import io.github.agaruppa.minisphoto.data.NavBarStyle
 import io.github.agaruppa.minisphoto.data.NavLabelMode
+import io.github.agaruppa.minisphoto.data.PhotoGridLayout
 import io.github.agaruppa.minisphoto.data.PreferredEditor
+import io.github.agaruppa.minisphoto.data.SUPPORTED_LANGUAGES
 import io.github.agaruppa.minisphoto.data.SecureSharingMode
 import io.github.agaruppa.minisphoto.data.SettingsPreferences
 import io.github.agaruppa.minisphoto.data.SettingsState
 import io.github.agaruppa.minisphoto.data.StartupTab
-import io.github.agaruppa.minisphoto.data.SUPPORTED_LANGUAGES
+import io.github.agaruppa.minisphoto.data.StorageAccess
 import io.github.agaruppa.minisphoto.data.ThemeMode
 import io.github.agaruppa.minisphoto.data.TimelineDateFormat
-import io.github.agaruppa.minisphoto.data.ViewerHeaderStyle
+import io.github.agaruppa.minisphoto.data.TimelineDateSource
 import io.github.agaruppa.minisphoto.data.getSystemDefaultLocale
-import io.github.agaruppa.minisphoto.ui.LanguageSelectionBottomSheet
-import io.github.agaruppa.minisphoto.ui.setAppLanguage
+import io.github.agaruppa.minisphoto.ui.theme.MinisFilterChip
+import io.github.agaruppa.minisphoto.ui.theme.MinisPaletteProvider
 import kotlin.math.roundToInt
 
 private enum class SettingsCategory {
@@ -180,6 +144,21 @@ private enum class SettingsCategory {
     STORAGE,
 }
 
+private enum class SettingsPickerSheet {
+    THEME_MODE,
+    GRID_LAYOUT,
+    CORNER_STYLE,
+    GRID_SPACING,
+    TIMELINE_DATE_SOURCE,
+    DOUBLE_TAP_ZOOM,
+    NAV_BAR_STYLE,
+    NAV_LABEL_MODE,
+    STARTUP_TAB,
+    PREFERRED_EDITOR,
+    DELETE_MODE,
+    SECURE_SHARING,
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -188,25 +167,30 @@ fun SettingsScreen(
     preferences: SettingsPreferences,
     excludedFolders: Set<String> = emptySet(),
     includedFolders: Set<String> = emptySet(),
-    folderFilterMode: io.github.agaruppa.minisphoto.data.FolderFilterMode = io.github.agaruppa.minisphoto.data.FolderFilterMode.BLACKLIST,
+    folderFilterMode: FolderFilterMode = FolderFilterMode.BLACKLIST,
     availableAlbums: List<MediaAlbum> = emptyList(),
     onRemoveExcludedFolder: (String) -> Unit = {},
     onAddExcludedFolder: (String) -> Unit = {},
-    onSetFolderFilterMode: (io.github.agaruppa.minisphoto.data.FolderFilterMode) -> Unit = {},
+    onSetFolderFilterMode: (FolderFilterMode) -> Unit = {},
     onAddIncludedFolder: (String) -> Unit = {},
     onRemoveIncludedFolder: (String) -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onRescanMedia: () -> Unit = {},
     onToggleShowHiddenItems: (Boolean) -> Unit = { preferences.setShowHiddenItems(it) },
     backupActions: BackupSettingsActions = BackupSettingsActions(),
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val minisPalette by MinisPaletteProvider.palette.collectAsState()
+    val minisThemeActive = settings.accentColor == AccentColor.MATERIAL_YOU && minisPalette != null
+
     val backupController = rememberBackupSettingsController(
         settings = settings,
         preferences = preferences,
         actions = backupActions,
     )
+
     var showResetDialog by remember { mutableStateOf(false) }
     var showSetPinDialog by remember { mutableStateOf(false) }
     var showChangePinDialog by remember { mutableStateOf(false) }
@@ -216,18 +200,37 @@ fun SettingsScreen(
     var showViewerHeaderDialog by remember { mutableStateOf(false) }
     var showTimePickerDialog by remember { mutableStateOf(false) }
     var showExcludedFoldersDialog by remember { mutableStateOf(false) }
-    var showSecureSharingDialog by remember { mutableStateOf(false) }
     var showSelectionPillCustomizer by remember { mutableStateOf(false) }
     var showViewerBarCustomizer by remember { mutableStateOf(false) }
-    var activeCategory by remember { mutableStateOf<SettingsCategory?>(null) }
+    var activePicker by remember { mutableStateOf<SettingsPickerSheet?>(null) }
+
+    var activeCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
     var isSearching by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     val searchFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(isSearching) {
-        if (isSearching) {
-            searchFocusRequester.requestFocus()
+    var hasStorageAccess by remember(context) { mutableStateOf(StorageAccess.hasWriteAccess(context)) }
+    var hasAllFiles by remember(context) {
+        mutableStateOf(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager())
+    }
+    var hasManageMedia by remember(context) { mutableStateOf(StorageAccess.canManageMedia(context)) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val obs = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasStorageAccess = StorageAccess.hasWriteAccess(context)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    hasAllFiles = Environment.isExternalStorageManager()
+                }
+                hasManageMedia = StorageAccess.canManageMedia(context)
+            }
         }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+
+    LaunchedEffect(isSearching) {
+        if (isSearching) searchFocusRequester.requestFocus()
     }
 
     BackHandler(enabled = isSearching) {
@@ -256,963 +259,597 @@ fun SettingsScreen(
     }
 
     val currentLang = remember(settings.language) {
-        SUPPORTED_LANGUAGES.firstOrNull { it.code == settings.language }
-            ?: SUPPORTED_LANGUAGES.first()
+        SUPPORTED_LANGUAGES.firstOrNull { it.code == settings.language } ?: SUPPORTED_LANGUAGES.first()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
+    val languageSectionTitle = stringResource(R.string.settings_section_language)
+    val languageTitle = stringResource(R.string.settings_language_title)
+    val languageSysDefault = stringResource(R.string.settings_language_system_default)
+    val langLabel = if (currentLang.code.isEmpty()) {
+        val sysLocale = getSystemDefaultLocale(context)
+        "${currentLang.flag} $languageSysDefault (${sysLocale.getDisplayLanguage(sysLocale).replaceFirstChar { it.uppercase() }})"
+    } else {
+        "${currentLang.flag} ${currentLang.nativeName}"
+    }
+    val showLanguageSection = matches(languageSectionTitle) || matches(languageTitle, langLabel)
+
+    val appearanceSectionTitle = stringResource(R.string.settings_section_appearance)
+    val appearanceSectionMatch = matches(appearanceSectionTitle)
+    val themeModeTitle = stringResource(R.string.settings_theme_mode)
+    val themeSystemStr = stringResource(R.string.settings_theme_system)
+    val themeLightStr = stringResource(R.string.settings_theme_light)
+    val themeDarkStr = stringResource(R.string.settings_theme_dark)
+    val showThemeMode = appearanceSectionMatch || matches(themeModeTitle, themeSystemStr, themeLightStr, themeDarkStr)
+    val amoledTitle = stringResource(R.string.settings_amoled_black_title)
+    val amoledDesc = stringResource(R.string.settings_amoled_black_desc)
+    val showAmoled = appearanceSectionMatch || matches(amoledTitle, amoledDesc)
+    val materialYouTitle = stringResource(R.string.settings_material_you_title)
+    val materialYouDesc = stringResource(R.string.settings_material_you_desc)
+    val showMaterialYou = appearanceSectionMatch || matches(materialYouTitle, materialYouDesc)
+    val customAccentsTitle = stringResource(R.string.settings_custom_accents)
+    val showCustomAccents = appearanceSectionMatch || matches(customAccentsTitle)
+
+    val layoutSectionTitle = stringResource(R.string.settings_section_layout)
+    val layoutSectionMatch = matches(layoutSectionTitle)
+    val gridLayoutTitle = stringResource(R.string.settings_grid_layout_title)
+    val gridLayoutMosaic = stringResource(R.string.settings_grid_layout_mosaic)
+    val gridLayoutSquare = stringResource(R.string.settings_grid_layout_square)
+    val showGridLayout = layoutSectionMatch || matches(gridLayoutTitle, gridLayoutMosaic, gridLayoutSquare)
+    val animateGifsTitle = stringResource(R.string.settings_animate_gif_thumbs_title)
+    val animateGifsDesc = stringResource(R.string.settings_animate_gif_thumbs_desc)
+    val showAnimateGifs = layoutSectionMatch || matches(animateGifsTitle, animateGifsDesc)
+    val groupRawJpegTitle = stringResource(R.string.settings_group_raw_jpeg_title)
+    val groupRawJpegDesc = stringResource(R.string.settings_group_raw_jpeg_desc)
+    val showGroupRawJpeg = layoutSectionMatch || matches(groupRawJpegTitle, groupRawJpegDesc, "raw", "dng", "jpeg")
+    val showFastScrollbarSetting = layoutSectionMatch || matches(
+        stringResource(R.string.settings_fast_scrollbar_title),
+        stringResource(R.string.settings_fast_scrollbar_desc),
+        "scroll", "bar", "scrubber",
+    )
+    val cornerStyleTitle = stringResource(R.string.settings_corner_style)
+    val cornerSharp = stringResource(R.string.settings_corner_sharp)
+    val cornerSubtle = stringResource(R.string.settings_corner_subtle)
+    val cornerRounded = stringResource(R.string.settings_corner_rounded)
+    val cornerPill = stringResource(R.string.settings_corner_pill)
+    val showCornerStyle = layoutSectionMatch || matches(cornerStyleTitle, cornerSharp, cornerSubtle, cornerRounded, cornerPill)
+    val gridSpacingTitle = stringResource(R.string.settings_grid_spacing)
+    val spacingCompact = stringResource(R.string.settings_spacing_compact)
+    val spacingStandard = stringResource(R.string.settings_spacing_standard)
+    val spacingRelaxed = stringResource(R.string.settings_spacing_relaxed)
+    val showGridSpacing = layoutSectionMatch || matches(gridSpacingTitle, spacingCompact, spacingStandard, spacingRelaxed)
+    val photosTileTitle = stringResource(R.string.settings_photos_tile_size)
+    val showPhotosTileSize = settings.photoGridLayout == PhotoGridLayout.GRID &&
+        (layoutSectionMatch || matches(photosTileTitle))
+    val albumsTileTitle = stringResource(R.string.settings_albums_tile_size)
+    val showAlbumsTileSize = layoutSectionMatch || matches(albumsTileTitle)
+
+    val badgesSectionTitle = stringResource(R.string.settings_section_badges)
+    val badgesSectionMatch = matches(badgesSectionTitle)
+    val timelineTitle = stringResource(R.string.settings_show_timeline_title)
+    val timelineDesc = stringResource(R.string.settings_show_timeline_desc)
+    val timelineDateSourceTitle = stringResource(R.string.settings_timeline_date_source_title)
+    val showTimelineDateSource = badgesSectionMatch || matches(
+        timelineDateSourceTitle,
+        stringResource(R.string.settings_timeline_date_source_taken),
+        stringResource(R.string.settings_timeline_date_source_modified),
+        stringResource(R.string.settings_timeline_date_source_added),
+        "sort", "exposure", "exif",
+    )
+    val dateFormatTitle = stringResource(R.string.settings_date_format_title)
+    val relativeDatesTitle = stringResource(R.string.settings_relative_dates_title)
+    val relativeDatesDesc = stringResource(R.string.settings_relative_dates_desc)
+    val dayOfWeekTitle = stringResource(R.string.settings_show_day_of_week_title)
+    val dayOfWeekDesc = stringResource(R.string.settings_show_day_of_week_desc)
+    val abbrevDayTitle = stringResource(R.string.settings_abbreviate_day_title)
+    val abbrevDayDesc = stringResource(R.string.settings_abbreviate_day_desc)
+    val smartYearTitle = stringResource(R.string.settings_smart_year_title)
+    val smartYearDesc = stringResource(R.string.settings_smart_year_desc)
+    val showTimeline = badgesSectionMatch || matches(
+        timelineTitle, timelineDesc, dateFormatTitle, relativeDatesTitle, relativeDatesDesc,
+        dayOfWeekTitle, dayOfWeekDesc, abbrevDayTitle, abbrevDayDesc, smartYearTitle, smartYearDesc,
+    )
+    val badgeDurationTitle = stringResource(R.string.settings_badge_duration_title)
+    val badgeDurationDesc = stringResource(R.string.settings_badge_duration_desc)
+    val showBadgeDuration = badgesSectionMatch || matches(badgeDurationTitle, badgeDurationDesc)
+    val badgeFormatsTitle = stringResource(R.string.settings_badge_formats_title)
+    val badgeFormatsDesc = stringResource(R.string.settings_badge_formats_desc)
+    val showBadgeFormats = badgesSectionMatch || matches(badgeFormatsTitle, badgeFormatsDesc)
+    val albumCountTitle = stringResource(R.string.settings_album_count_title)
+    val albumCountDesc = stringResource(R.string.settings_album_count_desc)
+    val showAlbumCount = badgesSectionMatch || matches(albumCountTitle, albumCountDesc)
+    val albumLabelsTitle = stringResource(R.string.settings_album_labels_title)
+    val albumLabelsDesc = stringResource(R.string.settings_album_labels_desc)
+    val showAlbumLabels = badgesSectionMatch || matches(albumLabelsTitle, albumLabelsDesc)
+    val showFileNamesSetting = badgesSectionMatch || matches(
+        stringResource(R.string.settings_file_names_title),
+        stringResource(R.string.settings_file_names_desc),
+        "filename", "title",
+    )
+
+    val viewerSectionTitle = stringResource(R.string.settings_section_viewer)
+    val viewerSectionMatch = matches(viewerSectionTitle)
+    val viewerHeaderTitle = stringResource(R.string.settings_viewer_header_title)
+    val viewerHeaderStyleLabel = stringResource(settings.viewerHeaderStyle.getDisplayNameRes())
+    val showViewerHeader = viewerSectionMatch || matches(viewerHeaderTitle, viewerHeaderStyleLabel)
+    val showViewerBottomBarSetting = viewerSectionMatch || matches(
+        stringResource(R.string.settings_viewer_bottom_bar_title),
+        stringResource(R.string.settings_viewer_bottom_bar_desc),
+    )
+    val autoplayTitle = stringResource(R.string.settings_autoplay_video_title)
+    val autoplayDesc = stringResource(R.string.settings_autoplay_video_desc)
+    val showAutoplay = viewerSectionMatch || matches(autoplayTitle, autoplayDesc)
+    val loopTitle = stringResource(R.string.settings_loop_video_title)
+    val loopDesc = stringResource(R.string.settings_loop_video_desc)
+    val showLoop = viewerSectionMatch || matches(loopTitle, loopDesc)
+    val videoDoubleTapTitle = stringResource(R.string.settings_video_double_tap_zoom_title)
+    val videoDoubleTapDesc = stringResource(R.string.settings_video_double_tap_zoom_desc)
+    val showVideoDoubleTap = viewerSectionMatch || matches(videoDoubleTapTitle, videoDoubleTapDesc)
+    val videoGesturesTitle = stringResource(R.string.settings_video_gesture_controls_title)
+    val videoGesturesDesc = stringResource(R.string.settings_video_gesture_controls_desc)
+    val showVideoGestures = viewerSectionMatch || matches(videoGesturesTitle, videoGesturesDesc)
+    val userCommentsTitle = stringResource(R.string.settings_show_user_comments_title)
+    val userCommentsDesc = stringResource(R.string.settings_show_user_comments_desc)
+    val showUserComments = viewerSectionMatch || matches(userCommentsTitle, userCommentsDesc)
+    val filmstripTitle = stringResource(R.string.settings_show_filmstrip_title)
+    val filmstripDesc = stringResource(R.string.settings_show_filmstrip_desc)
+    val showFilmstrip = viewerSectionMatch || matches(filmstripTitle, filmstripDesc)
+    val pinchRotateTitle = stringResource(R.string.settings_pinch_to_rotate_title)
+    val pinchRotateDesc = stringResource(R.string.settings_pinch_to_rotate_desc)
+    val showPinchRotate = viewerSectionMatch || matches(pinchRotateTitle, pinchRotateDesc)
+    val imageRotateBtnTitle = stringResource(R.string.settings_image_rotate_button_title)
+    val imageRotateBtnDesc = stringResource(R.string.settings_image_rotate_button_desc)
+    val showImageRotateBtn = viewerSectionMatch || matches(imageRotateBtnTitle, imageRotateBtnDesc)
+    val multiStageZoomTitle = stringResource(R.string.settings_multi_stage_zoom_title)
+    val multiStageZoomDesc = stringResource(R.string.settings_multi_stage_zoom_desc)
+    val zoomScaleTitle = stringResource(R.string.settings_zoom_scale_title)
+    val showMultiStageZoom = viewerSectionMatch || matches(multiStageZoomTitle, multiStageZoomDesc, zoomScaleTitle)
+
+    val memoriesSectionTitle = stringResource(R.string.settings_section_memories)
+    val memoriesSectionMatch = matches(memoriesSectionTitle)
+    val memoriesNotifTitle = stringResource(R.string.setting_memories_notifications)
+    val memoriesNotifDesc = stringResource(R.string.setting_memories_notifications_desc)
+    val memoriesTimeTitle = stringResource(R.string.setting_memories_time)
+    val memoriesTimeDesc = stringResource(R.string.setting_memories_time_desc)
+    val showMemories = memoriesSectionMatch || matches(memoriesNotifTitle, memoriesNotifDesc, memoriesTimeTitle, memoriesTimeDesc)
+
+    val behaviorSectionTitle = stringResource(R.string.settings_section_nav_behavior)
+    val privacySectionTitle = stringResource(R.string.settings_section_privacy_security)
+    val legacyBehaviorSectionTitle = stringResource(R.string.settings_section_behavior)
+    val behaviorSectionMatch = matches(behaviorSectionTitle, legacyBehaviorSectionTitle)
+    val privacySectionMatch = matches(privacySectionTitle, legacyBehaviorSectionTitle)
+    val navTabsTitle = stringResource(R.string.settings_navigation_tabs_title)
+    val navTabsDesc = stringResource(R.string.settings_navigation_tabs_desc)
+    val tabMediaStr = stringResource(R.string.tab_media)
+    val tabAlbumsStr = stringResource(R.string.tab_albums)
+    val tabFavoritesStr = stringResource(R.string.tab_favorites)
+    val tabLibraryStr = stringResource(R.string.tab_library)
+    val tabVaultStr = stringResource(R.string.tab_vault)
+    val showNavTabs = behaviorSectionMatch || matches(navTabsTitle, navTabsDesc, tabMediaStr, tabAlbumsStr, tabFavoritesStr, tabLibraryStr, tabVaultStr)
+    val tiltNavIconsTitle = stringResource(R.string.settings_tilt_nav_icons_title)
+    val tiltNavIconsDesc = stringResource(R.string.settings_tilt_nav_icons_desc)
+    val showTiltNavIcons = behaviorSectionMatch || matches(tiltNavIconsTitle, tiltNavIconsDesc)
+    val navBarStyleTitle = stringResource(R.string.settings_nav_bar_style_title)
+    val navBarDockedStr = stringResource(R.string.settings_nav_bar_docked)
+    val navBarFloatingStr = stringResource(R.string.settings_nav_bar_floating)
+    val showNavBarStyle = behaviorSectionMatch || matches(navBarStyleTitle, navBarDockedStr, navBarFloatingStr)
+    val navLabelModeTitle = stringResource(R.string.settings_nav_label_mode_title)
+    val navLabelAlwaysStr = stringResource(R.string.settings_nav_label_always)
+    val navLabelSelectedStr = stringResource(R.string.settings_nav_label_selected)
+    val navLabelHiddenStr = stringResource(R.string.settings_nav_label_hidden)
+    val showNavLabelMode = behaviorSectionMatch || matches(navLabelModeTitle, navLabelAlwaysStr, navLabelSelectedStr, navLabelHiddenStr)
+    val floatingSelectionTitle = stringResource(R.string.settings_floating_selection_toolbar_title)
+    val floatingSelectionDesc = stringResource(R.string.settings_floating_selection_toolbar_desc)
+    val selectionPillTitle = stringResource(R.string.settings_selection_pill_title)
+    val selectionPillDesc = stringResource(R.string.settings_selection_pill_desc)
+    val showSelectionPillSetting = behaviorSectionMatch || matches(floatingSelectionTitle, floatingSelectionDesc, selectionPillTitle, selectionPillDesc)
+    val albumTopTitle = stringResource(R.string.settings_album_top_section_title)
+    val albumFiltersTitle = stringResource(R.string.settings_album_filters_title)
+    val albumFiltersDesc = stringResource(R.string.settings_album_filters_desc)
+    val showAlbumFilters = behaviorSectionMatch || matches(albumTopTitle, albumFiltersTitle, albumFiltersDesc)
+    val globalAlbumSearchTitle = stringResource(R.string.settings_global_album_search_title)
+    val globalAlbumSearchDesc = stringResource(R.string.settings_global_album_search_desc)
+    val showGlobalAlbumSearch = behaviorSectionMatch || matches(globalAlbumSearchTitle, globalAlbumSearchDesc)
+    val showHiddenItemsTitle = stringResource(R.string.settings_show_hidden_items_title)
+    val showHiddenItemsDesc = stringResource(R.string.settings_show_hidden_items_desc)
+    val showHiddenItemsToggle = behaviorSectionMatch || matches(showHiddenItemsTitle, showHiddenItemsDesc)
+    val startupTabTitle = stringResource(R.string.settings_startup_tab)
+    val showStartupTab = behaviorSectionMatch || matches(startupTabTitle, tabMediaStr, tabAlbumsStr, tabFavoritesStr, tabLibraryStr, tabVaultStr)
+
+    val privacyMatches = rememberPrivacySearchMatches(
+        settings = settings,
+        privacySectionMatch = privacySectionMatch,
+        matches = { texts -> matches(*texts) },
+    )
+
+    val prefEditorTitle = stringResource(R.string.settings_preferred_editor_title)
+    val prefEditorDesc = stringResource(R.string.settings_preferred_editor_desc)
+    val editorAsk = stringResource(R.string.settings_editor_always_ask)
+    val editorBuiltin = stringResource(R.string.settings_editor_builtin)
+    val editorExternal = stringResource(R.string.settings_editor_external)
+    val editorResetLabel = stringResource(R.string.settings_editor_reset)
+    val savedExternalEditorName = remember(settings.preferredEditorComponent) {
+        resolveEditorLabel(context, settings.preferredEditorComponent)
+    }
+    val savedVideoEditorName = remember(settings.preferredVideoEditorComponent) {
+        resolveEditorLabel(context, settings.preferredVideoEditorComponent)
+    }
+    val showPreferredEditor = behaviorSectionMatch || matches(
+        prefEditorTitle, prefEditorDesc, editorAsk, editorBuiltin, editorExternal,
+        editorResetLabel, savedExternalEditorName.orEmpty(), savedVideoEditorName.orEmpty(), "video",
+    )
+    val overwriteTitle = stringResource(R.string.settings_editor_overwrite_title)
+    val overwriteDesc = stringResource(R.string.settings_editor_overwrite_desc)
+    val showOverwrite = behaviorSectionMatch || matches(overwriteTitle, overwriteDesc)
+
+    val storageSectionTitle = stringResource(R.string.settings_section_storage)
+    val storageSectionMatch = matches(storageSectionTitle)
+    val showBackupRestore = storageSectionMatch || matches(
+        stringResource(R.string.settings_backup_title),
+        stringResource(R.string.settings_backup_desc),
+        stringResource(R.string.settings_backup_export),
+        stringResource(R.string.settings_backup_import),
+        stringResource(R.string.settings_auto_backup_title),
+        stringResource(R.string.settings_auto_backup_desc),
+    )
+    val showVaultBackup = storageSectionMatch || matches(
+        stringResource(R.string.settings_vault_backup_title),
+        stringResource(R.string.settings_vault_backup_desc),
+        stringResource(R.string.settings_vault_backup_export),
+        stringResource(R.string.settings_vault_backup_import),
+    )
+    val rescanMediaLabel = stringResource(R.string.settings_rescan_media)
+    val excludedFoldersLabel = stringResource(R.string.folder_filter_title)
+    val clearCacheLabel = stringResource(R.string.settings_clear_cache)
+    val resetAllLabel = stringResource(R.string.settings_reset_all)
+    val showRescanMedia = storageSectionMatch || matches(rescanMediaLabel)
+    val showExcludedFoldersBtn = storageSectionMatch || matches(
+        excludedFoldersLabel,
+        stringResource(R.string.excluded_folders_title),
+        stringResource(R.string.folder_filter_mode_whitelist),
+        stringResource(R.string.folder_filter_mode_blacklist),
+    )
+    val showClearCache = storageSectionMatch || matches(clearCacheLabel)
+    val showResetAll = storageSectionMatch || matches(resetAllLabel)
+
+    val aboutTitle = stringResource(R.string.library_about_title)
+    val aboutSubtitle = stringResource(R.string.library_about_subtitle)
+    val showAboutSection = matches(aboutTitle, aboutSubtitle)
+
+    val hasAnyAppearance = showThemeMode || showAmoled || showMaterialYou || showCustomAccents
+    val hasAnyLayout = showGridLayout || showAnimateGifs || showGroupRawJpeg || showFastScrollbarSetting ||
+        showCornerStyle || showGridSpacing || showPhotosTileSize || showAlbumsTileSize
+    val hasAnyBadges = showTimeline || showTimelineDateSource || showBadgeDuration || showBadgeFormats ||
+        showAlbumCount || showAlbumLabels || showFileNamesSetting
+    val hasAnyViewer = showViewerHeader || showViewerBottomBarSetting || showAutoplay || showLoop ||
+        showVideoDoubleTap || showVideoGestures || showUserComments || showFilmstrip || showPinchRotate ||
+        showImageRotateBtn || showMultiStageZoom
+    val hasAnyNavBehavior = showNavTabs || showTiltNavIcons || showNavBarStyle || showNavLabelMode ||
+        showSelectionPillSetting || showAlbumFilters || showGlobalAlbumSearch || showHiddenItemsToggle ||
+        showStartupTab || showPreferredEditor || showOverwrite
+    val hasAnyPrivacySecurity = privacyMatches.hasAny
+    val hasAnyStorage = showBackupRestore || showVaultBackup || showRescanMedia || showExcludedFoldersBtn ||
+        showClearCache || showResetAll
+    val hasAnyMatches = showLanguageSection || hasAnyAppearance || hasAnyLayout || hasAnyBadges ||
+        hasAnyViewer || showMemories || hasAnyNavBehavior || hasAnyPrivacySecurity || hasAnyStorage || showAboutSection
+
+    val autoBackupExpired = remember(settings.autoBackupTreeUri, settings.lastAutoBackupTimestamp, settings.lastAutoBackupError) {
+        settings.autoBackupTreeUri.isNotBlank() &&
+            !AutoBackupManager.hasPersistedTreePermission(context, settings.autoBackupTreeUri)
+    }
+
+    val headerTitle = stringResource(
+        when (activeCategory) {
+            SettingsCategory.APPEARANCE -> R.string.settings_section_appearance
+            SettingsCategory.LAYOUT -> R.string.settings_section_layout
+            SettingsCategory.TIMELINE_BADGES -> R.string.settings_section_badges
+            SettingsCategory.VIEWER -> R.string.settings_section_viewer
+            SettingsCategory.NAVIGATION_BEHAVIOR -> R.string.settings_section_nav_behavior
+            SettingsCategory.PRIVACY_SECURITY -> R.string.settings_section_privacy_security
+            SettingsCategory.MEMORIES -> R.string.settings_section_memories
+            SettingsCategory.STORAGE -> R.string.settings_section_storage
+            null -> R.string.section_settings
+        }
+    )
+
+    val showAllForSearch = searchTokens.isNotEmpty()
+    val currentViewKey = if (showAllForSearch) "search" else activeCategory?.name ?: "hub"
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            SettingsTopBar(
+                title = headerTitle,
+                onBack = {
                     if (isSearching) {
+                        isSearching = false
+                        searchQuery = ""
+                    } else if (activeCategory != null) {
+                        activeCategory = null
+                    } else {
+                        onBack()
+                    }
+                },
+                titleContent = if (isSearching) {
+                    {
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(searchFocusRequester),
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
-                            ),
+                            textStyle = MaterialTheme.typography.bodyMedium,
                             placeholder = {
                                 Text(
                                     text = stringResource(R.string.search_settings_placeholder),
                                     style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Outlined.Search,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             },
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(
-                                            Icons.Filled.Clear,
-                                            contentDescription = stringResource(R.string.clear_search)
-                                        )
+                                        Icon(Icons.Filled.Clear, stringResource(R.string.clear_search))
                                     }
                                 }
                             },
                             singleLine = true,
                             shape = RoundedCornerShape(24.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                                 unfocusedBorderColor = Color.Transparent,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary
-                            )
-                        )
-                    } else {
-                        val headerTitleRes = when (activeCategory) {
-                            SettingsCategory.APPEARANCE -> R.string.settings_section_appearance
-                            SettingsCategory.LAYOUT -> R.string.settings_section_layout
-                            SettingsCategory.TIMELINE_BADGES -> R.string.settings_section_badges
-                            SettingsCategory.VIEWER -> R.string.settings_section_viewer
-                            SettingsCategory.NAVIGATION_BEHAVIOR -> R.string.settings_section_nav_behavior
-                            SettingsCategory.PRIVACY_SECURITY -> R.string.settings_section_privacy_security
-                            SettingsCategory.MEMORIES -> R.string.settings_section_memories
-                            SettingsCategory.STORAGE -> R.string.settings_section_storage
-                            null -> R.string.section_settings
-                        }
-                        Text(
-                            text = stringResource(headerTitleRes),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            ),
                         )
                     }
-                },
-                navigationIcon = {
-                    IconButton(onClick = {
-                        if (isSearching) {
-                            isSearching = false
-                            searchQuery = ""
-                        } else if (activeCategory != null) {
-                            activeCategory = null
-                        } else {
-                            onBack()
-                        }
-                    }) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back))
-                    }
-                },
-                actions = {
-                    if (!isSearching) {
+                } else null,
+                trailing = if (!isSearching) {
+                    {
                         IconButton(onClick = { isSearching = true }) {
-                            Icon(Icons.Outlined.Search, stringResource(R.string.action_search))
+                            Icon(
+                                Icons.Outlined.Search,
+                                contentDescription = stringResource(R.string.action_search),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                } else null,
+            )
+
+            AnimatedContent(
+                targetState = currentViewKey,
+                modifier = Modifier.weight(1f),
+                transitionSpec = {
+                    when {
+                        targetState == "search" || initialState == "search" -> {
+                            fadeIn(tween(160)) togetherWith fadeOut(tween(120))
+                        }
+                        targetState == "hub" -> {
+                            (fadeIn(tween(200)) + slideInHorizontally(tween(200)) { -it / 4 }) togetherWith
+                                (fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { it / 4 })
+                        }
+                        else -> {
+                            (fadeIn(tween(200)) + slideInHorizontally(tween(200)) { it / 4 }) togetherWith
+                                (fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { -it / 4 })
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
-            )
-        }
-    ) { scaffoldPadding ->
-        val languageSectionTitle = stringResource(R.string.settings_section_language)
-        val languageTitle = stringResource(R.string.settings_language_title)
-        val languageSysDefault = stringResource(R.string.settings_language_system_default)
-        val langLabel = if (currentLang.code.isEmpty()) {
-            val sysLocale = getSystemDefaultLocale(context)
-            "${currentLang.flag} $languageSysDefault (${sysLocale.getDisplayLanguage(sysLocale).replaceFirstChar { it.uppercase() }})"
-        } else {
-            "${currentLang.flag} ${currentLang.nativeName}"
-        }
-        val showLanguageSection = matches(languageSectionTitle) || matches(languageTitle, langLabel)
-
-        val appearanceSectionTitle = stringResource(R.string.settings_section_appearance)
-        val appearanceSectionMatch = matches(appearanceSectionTitle)
-        val themeModeTitle = stringResource(R.string.settings_theme_mode)
-        val themeSystemStr = stringResource(R.string.settings_theme_system)
-        val themeLightStr = stringResource(R.string.settings_theme_light)
-        val themeDarkStr = stringResource(R.string.settings_theme_dark)
-        val showThemeMode = appearanceSectionMatch || matches(themeModeTitle, themeSystemStr, themeLightStr, themeDarkStr)
-        val amoledTitle = stringResource(R.string.settings_amoled_black_title)
-        val amoledDesc = stringResource(R.string.settings_amoled_black_desc)
-        val showAmoled = appearanceSectionMatch || matches(amoledTitle, amoledDesc)
-        val materialYouTitle = stringResource(R.string.settings_material_you_title)
-        val materialYouDesc = stringResource(R.string.settings_material_you_desc)
-        val showMaterialYou = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            (appearanceSectionMatch || matches(materialYouTitle, materialYouDesc))
-        val customAccentsTitle = stringResource(R.string.settings_custom_accents)
-        val showCustomAccents = appearanceSectionMatch || matches(customAccentsTitle)
-
-        val layoutSectionTitle = stringResource(R.string.settings_section_layout)
-        val layoutSectionMatch = matches(layoutSectionTitle)
-        val gridLayoutTitle = stringResource(R.string.settings_grid_layout_title)
-        val gridLayoutMosaic = stringResource(R.string.settings_grid_layout_mosaic)
-        val gridLayoutSquare = stringResource(R.string.settings_grid_layout_square)
-        val showGridLayout = layoutSectionMatch || matches(gridLayoutTitle, gridLayoutMosaic, gridLayoutSquare)
-        val animateGifsTitle = stringResource(R.string.settings_animate_gif_thumbs_title)
-        val animateGifsDesc = stringResource(R.string.settings_animate_gif_thumbs_desc)
-        val showAnimateGifs = layoutSectionMatch || matches(animateGifsTitle, animateGifsDesc)
-        val groupRawJpegTitle = stringResource(R.string.settings_group_raw_jpeg_title)
-        val groupRawJpegDesc = stringResource(R.string.settings_group_raw_jpeg_desc)
-        val showGroupRawJpeg = layoutSectionMatch || matches(groupRawJpegTitle, groupRawJpegDesc, "raw", "dng", "jpeg")
-        val showFastScrollbarSetting = layoutSectionMatch || matches(
-            stringResource(R.string.settings_fast_scrollbar_title),
-            stringResource(R.string.settings_fast_scrollbar_desc),
-            "scroll",
-            "bar",
-            "scrubber",
-        )
-        val cornerStyleTitle = stringResource(R.string.settings_corner_style)
-        val cornerSharp = stringResource(R.string.settings_corner_sharp)
-        val cornerSubtle = stringResource(R.string.settings_corner_subtle)
-        val cornerRounded = stringResource(R.string.settings_corner_rounded)
-        val cornerPill = stringResource(R.string.settings_corner_pill)
-        val showCornerStyle = layoutSectionMatch || matches(cornerStyleTitle, cornerSharp, cornerSubtle, cornerRounded, cornerPill)
-        val gridSpacingTitle = stringResource(R.string.settings_grid_spacing)
-        val spacingCompact = stringResource(R.string.settings_spacing_compact)
-        val spacingStandard = stringResource(R.string.settings_spacing_standard)
-        val spacingRelaxed = stringResource(R.string.settings_spacing_relaxed)
-        val showGridSpacing = layoutSectionMatch || matches(gridSpacingTitle, spacingCompact, spacingStandard, spacingRelaxed)
-        val photosTileTitle = stringResource(R.string.settings_photos_tile_size)
-        val showPhotosTileSize = settings.photoGridLayout == io.github.agaruppa.minisphoto.data.PhotoGridLayout.GRID &&
-            (layoutSectionMatch || matches(photosTileTitle))
-        val albumsTileTitle = stringResource(R.string.settings_albums_tile_size)
-        val showAlbumsTileSize = layoutSectionMatch || matches(albumsTileTitle)
-
-        val badgesSectionTitle = stringResource(R.string.settings_section_badges)
-        val badgesSectionMatch = matches(badgesSectionTitle)
-        val timelineTitle = stringResource(R.string.settings_show_timeline_title)
-        val timelineDesc = stringResource(R.string.settings_show_timeline_desc)
-        val timelineDateSourceTitle = stringResource(R.string.settings_timeline_date_source_title)
-        val timelineDateSourceTaken = stringResource(R.string.settings_timeline_date_source_taken)
-        val timelineDateSourceModified = stringResource(R.string.settings_timeline_date_source_modified)
-        val timelineDateSourceAdded = stringResource(R.string.settings_timeline_date_source_added)
-        val showTimelineDateSource = badgesSectionMatch || matches(
-            timelineDateSourceTitle,
-            timelineDateSourceTaken,
-            timelineDateSourceModified,
-            timelineDateSourceAdded,
-            "sort",
-            "exposure",
-            "exif",
-        )
-        val dateFormatTitle = stringResource(R.string.settings_date_format_title)
-        val relativeDatesTitle = stringResource(R.string.settings_relative_dates_title)
-        val relativeDatesDesc = stringResource(R.string.settings_relative_dates_desc)
-        val dayOfWeekTitle = stringResource(R.string.settings_show_day_of_week_title)
-        val dayOfWeekDesc = stringResource(R.string.settings_show_day_of_week_desc)
-        val abbrevDayTitle = stringResource(R.string.settings_abbreviate_day_title)
-        val abbrevDayDesc = stringResource(R.string.settings_abbreviate_day_desc)
-        val smartYearTitle = stringResource(R.string.settings_smart_year_title)
-        val smartYearDesc = stringResource(R.string.settings_smart_year_desc)
-        val showTimeline = badgesSectionMatch || matches(
-            timelineTitle, timelineDesc,
-            dateFormatTitle, relativeDatesTitle, relativeDatesDesc,
-            dayOfWeekTitle, dayOfWeekDesc, abbrevDayTitle, abbrevDayDesc,
-            smartYearTitle, smartYearDesc
-        )
-        val badgeDurationTitle = stringResource(R.string.settings_badge_duration_title)
-        val badgeDurationDesc = stringResource(R.string.settings_badge_duration_desc)
-        val showBadgeDuration = badgesSectionMatch || matches(badgeDurationTitle, badgeDurationDesc)
-        val badgeFormatsTitle = stringResource(R.string.settings_badge_formats_title)
-        val badgeFormatsDesc = stringResource(R.string.settings_badge_formats_desc)
-        val showBadgeFormats = badgesSectionMatch || matches(badgeFormatsTitle, badgeFormatsDesc)
-        val albumCountTitle = stringResource(R.string.settings_album_count_title)
-        val albumCountDesc = stringResource(R.string.settings_album_count_desc)
-        val showAlbumCount = badgesSectionMatch || matches(albumCountTitle, albumCountDesc)
-        val albumLabelsTitle = stringResource(R.string.settings_album_labels_title)
-        val albumLabelsDesc = stringResource(R.string.settings_album_labels_desc)
-        val showAlbumLabels = badgesSectionMatch || matches(albumLabelsTitle, albumLabelsDesc)
-        val showFileNamesSetting = badgesSectionMatch || matches(
-            stringResource(R.string.settings_file_names_title),
-            stringResource(R.string.settings_file_names_desc),
-            "filename",
-            "title",
-        )
-
-        val viewerSectionTitle = stringResource(R.string.settings_section_viewer)
-        val viewerSectionMatch = matches(viewerSectionTitle)
-        val viewerHeaderTitle = stringResource(R.string.settings_viewer_header_title)
-        val viewerHeaderStyleLabel = stringResource(settings.viewerHeaderStyle.getDisplayNameRes())
-        val showViewerHeader = viewerSectionMatch || matches(viewerHeaderTitle, viewerHeaderStyleLabel)
-        val autoplayTitle = stringResource(R.string.settings_autoplay_video_title)
-        val autoplayDesc = stringResource(R.string.settings_autoplay_video_desc)
-        val showAutoplay = viewerSectionMatch || matches(autoplayTitle, autoplayDesc)
-        val loopTitle = stringResource(R.string.settings_loop_video_title)
-        val loopDesc = stringResource(R.string.settings_loop_video_desc)
-        val showLoop = viewerSectionMatch || matches(loopTitle, loopDesc)
-        val videoDoubleTapTitle = stringResource(R.string.settings_video_double_tap_zoom_title)
-        val videoDoubleTapDesc = stringResource(R.string.settings_video_double_tap_zoom_desc)
-        val showVideoDoubleTap = viewerSectionMatch || matches(videoDoubleTapTitle, videoDoubleTapDesc)
-        val videoGesturesTitle = stringResource(R.string.settings_video_gesture_controls_title)
-        val videoGesturesDesc = stringResource(R.string.settings_video_gesture_controls_desc)
-        val showVideoGestures = viewerSectionMatch || matches(videoGesturesTitle, videoGesturesDesc)
-        val userCommentsTitle = stringResource(R.string.settings_show_user_comments_title)
-        val userCommentsDesc = stringResource(R.string.settings_show_user_comments_desc)
-        val showUserComments = viewerSectionMatch || matches(userCommentsTitle, userCommentsDesc)
-        val filmstripTitle = stringResource(R.string.settings_show_filmstrip_title)
-        val filmstripDesc = stringResource(R.string.settings_show_filmstrip_desc)
-        val showFilmstrip = viewerSectionMatch || matches(filmstripTitle, filmstripDesc)
-        val pinchRotateTitle = stringResource(R.string.settings_pinch_to_rotate_title)
-        val pinchRotateDesc = stringResource(R.string.settings_pinch_to_rotate_desc)
-        val showPinchRotate = viewerSectionMatch || matches(pinchRotateTitle, pinchRotateDesc)
-        val imageRotateBtnTitle = stringResource(R.string.settings_image_rotate_button_title)
-        val imageRotateBtnDesc = stringResource(R.string.settings_image_rotate_button_desc)
-        val showImageRotateBtn = viewerSectionMatch || matches(imageRotateBtnTitle, imageRotateBtnDesc)
-        val multiStageZoomTitle = stringResource(R.string.settings_multi_stage_zoom_title)
-        val multiStageZoomDesc = stringResource(R.string.settings_multi_stage_zoom_desc)
-        val zoomScaleTitle = stringResource(R.string.settings_zoom_scale_title)
-        val showMultiStageZoom = viewerSectionMatch || matches(multiStageZoomTitle, multiStageZoomDesc, zoomScaleTitle)
-
-        val memoriesSectionTitle = stringResource(R.string.settings_section_memories)
-        val memoriesSectionMatch = matches(memoriesSectionTitle)
-        val memoriesNotifTitle = stringResource(R.string.setting_memories_notifications)
-        val memoriesNotifDesc = stringResource(R.string.setting_memories_notifications_desc)
-        val memoriesTimeTitle = stringResource(R.string.setting_memories_time)
-        val memoriesTimeDesc = stringResource(R.string.setting_memories_time_desc)
-        val showMemories = memoriesSectionMatch || matches(memoriesNotifTitle, memoriesNotifDesc, memoriesTimeTitle, memoriesTimeDesc)
-
-        val behaviorSectionTitle = stringResource(R.string.settings_section_nav_behavior)
-        val privacySectionTitle = stringResource(R.string.settings_section_privacy_security)
-        val legacyBehaviorSectionTitle = stringResource(R.string.settings_section_behavior)
-        val behaviorSectionMatch = matches(behaviorSectionTitle, legacyBehaviorSectionTitle)
-        val privacySectionMatch = matches(privacySectionTitle, legacyBehaviorSectionTitle)
-        val navTabsTitle = stringResource(R.string.settings_navigation_tabs_title)
-        val navTabsDesc = stringResource(R.string.settings_navigation_tabs_desc)
-        val tabMediaStr = stringResource(R.string.tab_media)
-        val tabAlbumsStr = stringResource(R.string.tab_albums)
-        val tabFavoritesStr = stringResource(R.string.tab_favorites)
-        val tabLibraryStr = stringResource(R.string.tab_library)
-        val tabVaultStr = stringResource(R.string.tab_vault)
-        val showNavTabs = behaviorSectionMatch || matches(navTabsTitle, navTabsDesc, tabMediaStr, tabAlbumsStr, tabFavoritesStr, tabLibraryStr, tabVaultStr)
-        val tiltNavIconsTitle = stringResource(R.string.settings_tilt_nav_icons_title)
-        val tiltNavIconsDesc = stringResource(R.string.settings_tilt_nav_icons_desc)
-        val showTiltNavIcons = behaviorSectionMatch || matches(tiltNavIconsTitle, tiltNavIconsDesc)
-        val navBarStyleTitle = stringResource(R.string.settings_nav_bar_style_title)
-        val navBarDockedStr = stringResource(R.string.settings_nav_bar_docked)
-        val navBarFloatingStr = stringResource(R.string.settings_nav_bar_floating)
-        val showNavBarStyle = behaviorSectionMatch || matches(navBarStyleTitle, navBarDockedStr, navBarFloatingStr)
-        val navLabelModeTitle = stringResource(R.string.settings_nav_label_mode_title)
-        val navLabelAlwaysStr = stringResource(R.string.settings_nav_label_always)
-        val navLabelSelectedStr = stringResource(R.string.settings_nav_label_selected)
-        val navLabelHiddenStr = stringResource(R.string.settings_nav_label_hidden)
-        val showNavLabelMode = behaviorSectionMatch || matches(navLabelModeTitle, navLabelAlwaysStr, navLabelSelectedStr, navLabelHiddenStr)
-        val floatingSelectionTitle = stringResource(R.string.settings_floating_selection_toolbar_title)
-        val floatingSelectionDesc = stringResource(R.string.settings_floating_selection_toolbar_desc)
-        val selectionPillTitle = stringResource(R.string.settings_selection_pill_title)
-        val selectionPillDesc = stringResource(R.string.settings_selection_pill_desc)
-        val showSelectionPillSetting = behaviorSectionMatch || matches(floatingSelectionTitle, floatingSelectionDesc, selectionPillTitle, selectionPillDesc)
-        val albumTopTitle = stringResource(R.string.settings_album_top_section_title)
-        val albumFiltersTitle = stringResource(R.string.settings_album_filters_title)
-        val albumFiltersDesc = stringResource(R.string.settings_album_filters_desc)
-        val showAlbumFilters = behaviorSectionMatch || matches(albumTopTitle, albumFiltersTitle, albumFiltersDesc)
-        val globalAlbumSearchTitle = stringResource(R.string.settings_global_album_search_title)
-        val globalAlbumSearchDesc = stringResource(R.string.settings_global_album_search_desc)
-        val showGlobalAlbumSearch = behaviorSectionMatch || matches(globalAlbumSearchTitle, globalAlbumSearchDesc)
-        val showHiddenItemsTitle = stringResource(R.string.settings_show_hidden_items_title)
-        val showHiddenItemsDesc = stringResource(R.string.settings_show_hidden_items_desc)
-        val showHiddenItemsToggle = behaviorSectionMatch || matches(showHiddenItemsTitle, showHiddenItemsDesc)
-        val startupTabTitle = stringResource(R.string.settings_startup_tab)
-        val showStartupTab = behaviorSectionMatch || matches(startupTabTitle, tabMediaStr, tabAlbumsStr, tabFavoritesStr, tabLibraryStr, tabVaultStr)
-        val privacyMatches = rememberPrivacySearchMatches(
-            settings = settings,
-            privacySectionMatch = privacySectionMatch,
-            matches = { texts -> matches(*texts) },
-        )
-        val prefEditorTitle = stringResource(R.string.settings_preferred_editor_title)
-        val prefEditorDesc = stringResource(R.string.settings_preferred_editor_desc)
-        val editorAsk = stringResource(R.string.settings_editor_always_ask)
-        val editorBuiltin = stringResource(R.string.settings_editor_builtin)
-        val editorExternal = stringResource(R.string.settings_editor_external)
-        val editorResetLabel = stringResource(R.string.settings_editor_reset)
-        val savedExternalEditorName = remember(settings.preferredEditorComponent) {
-            resolveEditorLabel(context, settings.preferredEditorComponent)
-        }
-        val savedVideoEditorName = remember(settings.preferredVideoEditorComponent) {
-            resolveEditorLabel(context, settings.preferredVideoEditorComponent)
-        }
-        val showPreferredEditor = behaviorSectionMatch || matches(
-            prefEditorTitle,
-            prefEditorDesc,
-            editorAsk,
-            editorBuiltin,
-            editorExternal,
-            editorResetLabel,
-            savedExternalEditorName.orEmpty(),
-            savedVideoEditorName.orEmpty(),
-            "video",
-        )
-        val overwriteTitle = stringResource(R.string.settings_editor_overwrite_title)
-        val overwriteDesc = stringResource(R.string.settings_editor_overwrite_desc)
-        val showOverwrite = behaviorSectionMatch || matches(overwriteTitle, overwriteDesc)
-
-        val storageSectionTitle = stringResource(R.string.settings_section_storage)
-        val storageSectionMatch = matches(storageSectionTitle)
-        val showBackupRestore = storageSectionMatch || matches(
-            stringResource(R.string.settings_backup_title),
-            stringResource(R.string.settings_backup_desc),
-            stringResource(R.string.settings_backup_export),
-            stringResource(R.string.settings_backup_import),
-            stringResource(R.string.settings_auto_backup_title),
-            stringResource(R.string.settings_auto_backup_desc),
-        )
-        val showVaultBackup = storageSectionMatch || matches(
-            stringResource(R.string.settings_vault_backup_title),
-            stringResource(R.string.settings_vault_backup_desc),
-            stringResource(R.string.settings_vault_backup_export),
-            stringResource(R.string.settings_vault_backup_import),
-        )
-        val rescanMediaLabel = stringResource(R.string.settings_rescan_media)
-        val excludedFoldersLabel = stringResource(R.string.folder_filter_title)
-        val clearCacheLabel = stringResource(R.string.settings_clear_cache)
-        val resetAllLabel = stringResource(R.string.settings_reset_all)
-        val showRescanMedia = storageSectionMatch || matches(rescanMediaLabel)
-        val showExcludedFoldersBtn = storageSectionMatch || matches(
-            excludedFoldersLabel,
-            stringResource(R.string.excluded_folders_title),
-            stringResource(R.string.folder_filter_mode_whitelist),
-            stringResource(R.string.folder_filter_mode_blacklist),
-        )
-        val showClearCache = storageSectionMatch || matches(clearCacheLabel)
-        val showResetAll = storageSectionMatch || matches(resetAllLabel)
-
-        val aboutTitle = stringResource(R.string.library_about_title)
-        val aboutSubtitle = stringResource(R.string.library_about_subtitle)
-        val showAboutSection = matches(aboutTitle, aboutSubtitle)
-
-        val hasAnyAppearance = showThemeMode || showAmoled || showMaterialYou || showCustomAccents
-        val hasAnyLayout = showGridLayout || showAnimateGifs || showGroupRawJpeg || showFastScrollbarSetting || showCornerStyle || showGridSpacing || showPhotosTileSize || showAlbumsTileSize
-        val hasAnyBadges = showTimeline || showTimelineDateSource || showBadgeDuration || showBadgeFormats || showAlbumCount || showAlbumLabels || showFileNamesSetting
-        val showViewerBottomBarSetting = viewerSectionMatch || matches(
-            stringResource(R.string.settings_viewer_bottom_bar_title),
-            stringResource(R.string.settings_viewer_bottom_bar_desc),
-        )
-        val hasAnyViewer = showViewerHeader || showViewerBottomBarSetting || showAutoplay || showLoop || showVideoDoubleTap ||
-            showVideoGestures || showUserComments || showFilmstrip || showPinchRotate || showImageRotateBtn || showMultiStageZoom
-        val hasAnyNavBehavior = showNavTabs || showTiltNavIcons || showNavBarStyle || showNavLabelMode ||
-            showSelectionPillSetting || showAlbumFilters || showGlobalAlbumSearch || showHiddenItemsToggle ||
-            showStartupTab || showPreferredEditor || showOverwrite
-        val hasAnyPrivacySecurity = privacyMatches.hasAny
-        val hasAnyStorage = showBackupRestore || showVaultBackup || showRescanMedia || showExcludedFoldersBtn || showClearCache || showResetAll
-        val hasAnyMatches = showLanguageSection || hasAnyAppearance || hasAnyLayout ||
-            hasAnyBadges || hasAnyViewer || showMemories || hasAnyNavBehavior ||
-            hasAnyPrivacySecurity || hasAnyStorage || showAboutSection
-
-        val hubAppearanceDesc = stringResource(R.string.settings_hub_appearance_desc)
-        val hubLayoutDesc = stringResource(R.string.settings_hub_layout_desc)
-        val hubBadgesDesc = stringResource(R.string.settings_hub_badges_desc)
-        val hubViewerDesc = stringResource(R.string.settings_hub_viewer_desc)
-        val hubNavBehaviorDesc = stringResource(R.string.settings_hub_nav_behavior_desc)
-        val hubPrivacyDesc = stringResource(R.string.settings_hub_privacy_desc)
-        val hubMemoriesDesc = stringResource(R.string.settings_hub_memories_desc)
-        val hubStorageDesc = stringResource(R.string.settings_hub_storage_desc)
-
-        val showAllForSearch = searchTokens.isNotEmpty()
-        val currentViewKey = if (showAllForSearch) "search" else activeCategory?.name ?: "hub"
-
-        AnimatedContent(
-            targetState = currentViewKey,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(scaffoldPadding),
-            transitionSpec = {
-                when {
-                    targetState == "search" || initialState == "search" -> {
-                        fadeIn(tween(150)) togetherWith fadeOut(tween(120))
-                    }
-                    targetState == "hub" -> {
-                        (fadeIn(tween(180)) + slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 8 }) togetherWith
-                            (fadeOut(tween(140)) + slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { it / 8 })
-                    }
-                    else -> {
-                        (fadeIn(tween(180)) + slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 8 }) togetherWith
-                            (fadeOut(tween(140)) + slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { -it / 8 })
-                    }
-                }
-            },
-            label = "settings_navigation"
-        ) { viewKey ->
-            if (viewKey == "hub") {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    item(key = "hub_visual") {
-                        SettingsHubGroupCard(
-                            listOf(
-                                SettingsHubEntry(Icons.Outlined.Palette, appearanceSectionTitle, hubAppearanceDesc) {
-                                    activeCategory = SettingsCategory.APPEARANCE
-                                },
-                                SettingsHubEntry(Icons.Outlined.GridView, layoutSectionTitle, hubLayoutDesc) {
-                                    activeCategory = SettingsCategory.LAYOUT
-                                },
-                                SettingsHubEntry(Icons.Outlined.ViewDay, badgesSectionTitle, hubBadgesDesc) {
-                                    activeCategory = SettingsCategory.TIMELINE_BADGES
-                                },
-                                SettingsHubEntry(Icons.Outlined.PlayCircle, viewerSectionTitle, hubViewerDesc) {
-                                    activeCategory = SettingsCategory.VIEWER
-                                },
-                            )
-                        )
-                    }
-                    item(key = "hub_behavior") {
-                        SettingsHubGroupCard(
-                            listOf(
-                                SettingsHubEntry(Icons.Outlined.Dashboard, behaviorSectionTitle, hubNavBehaviorDesc) {
-                                    activeCategory = SettingsCategory.NAVIGATION_BEHAVIOR
-                                },
-                                SettingsHubEntry(Icons.Outlined.Security, privacySectionTitle, hubPrivacyDesc) {
-                                    activeCategory = SettingsCategory.PRIVACY_SECURITY
-                                },
-                                SettingsHubEntry(Icons.Outlined.Notifications, memoriesSectionTitle, hubMemoriesDesc) {
-                                    activeCategory = SettingsCategory.MEMORIES
-                                },
-                            )
-                        )
-                    }
-                    item(key = "hub_system") {
-                        SettingsHubGroupCard(
-                            listOf(
-                                SettingsHubEntry(Icons.Outlined.CleaningServices, storageSectionTitle, hubStorageDesc) {
-                                    activeCategory = SettingsCategory.STORAGE
-                                },
-                                SettingsHubEntry(Icons.Outlined.Language, languageTitle, langLabel, accentSubtitle = true) {
-                                    showLanguageDialog = true
-                                },
-                                SettingsHubEntry(Icons.Outlined.Info, aboutTitle, aboutSubtitle) {
-                                    onOpenAbout()
-                                },
-                            )
-                        )
-                    }
-                }
-            } else {
-                val isSearchView = viewKey == "search"
-                val selectedCategory = if (isSearchView) null else runCatching { SettingsCategory.valueOf(viewKey) }.getOrNull()
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-        if (isSearchView && !hasAnyMatches) {
-            item(key = "settings_empty_search") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 64.dp, horizontal = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        Icons.Outlined.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(40.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.empty_search_settings, searchQuery.trim()),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        }
-
-        // Section: Language & Region
-        if (isSearchView && showLanguageSection) {
-        item {
-            SettingsSectionHeader(Icons.Outlined.Language, languageSectionTitle)
-        }
-
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                onClick = { showLanguageDialog = true },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                label = "settings_navigation",
+            ) { viewKey ->
+                if (viewKey == "hub") {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                     ) {
-                        Text(
-                            text = languageTitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = langLabel,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-        }
-        }
-
-        // Section 1: Appearance & Theme
-        if ((isSearchView && hasAnyAppearance) || selectedCategory == SettingsCategory.APPEARANCE) {
-        if (isSearchView) {
-            item {
-                SettingsSectionHeader(Icons.Outlined.Palette, appearanceSectionTitle)
-            }
-        }
-
-        item {
-            val appearanceBlocks = buildList<@Composable () -> Unit> {
-                if (showThemeMode) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(themeModeTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ThemeMode.values().forEach { mode ->
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.themeMode == mode,
-                                onClick = { preferences.setThemeMode(mode) },
-                                label = {
-                                    Text(
-                                        when (mode) {
-                                            ThemeMode.SYSTEM -> themeSystemStr
-                                            ThemeMode.LIGHT -> themeLightStr
-                                            ThemeMode.DARK -> themeDarkStr
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            )
-                        }
-                    }
-                        }
-                    }
-                }
-                if (showAmoled) {
-                    add {
-                        SettingsSwitchRow(
-                            title = amoledTitle,
-                            subtitle = amoledDesc,
-                            checked = settings.amoledBlack,
-                            onCheckedChange = { preferences.setAmoledBlack(it) }
-                        )
-                    }
-                }
-                if (showMaterialYou) {
-                    add {
-                        SettingsSwitchRow(
-                            title = materialYouTitle,
-                            subtitle = materialYouDesc,
-                            checked = settings.accentColor == AccentColor.MATERIAL_YOU,
-                            onCheckedChange = { isChecked ->
-                                preferences.setAccentColor(if (isChecked) AccentColor.MATERIAL_YOU else AccentColor.VIOLET)
+                        item(key = "hub_rows") {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                SettingsCategoryRow(
+                                    icon = Icons.Outlined.Palette,
+                                    title = appearanceSectionTitle,
+                                    subtitle = stringResource(R.string.settings_hub_appearance_desc),
+                                    onClick = { activeCategory = SettingsCategory.APPEARANCE },
+                                )
+                                SettingsCategoryRow(
+                                    icon = Icons.Outlined.GridView,
+                                    title = layoutSectionTitle,
+                                    subtitle = stringResource(R.string.settings_hub_layout_desc),
+                                    onClick = { activeCategory = SettingsCategory.LAYOUT },
+                                )
+                                SettingsCategoryRow(
+                                    icon = Icons.Outlined.ViewDay,
+                                    title = badgesSectionTitle,
+                                    subtitle = stringResource(R.string.settings_hub_badges_desc),
+                                    onClick = { activeCategory = SettingsCategory.TIMELINE_BADGES },
+                                )
+                                SettingsCategoryRow(
+                                    icon = Icons.Outlined.PlayCircle,
+                                    title = viewerSectionTitle,
+                                    subtitle = stringResource(R.string.settings_hub_viewer_desc),
+                                    onClick = { activeCategory = SettingsCategory.VIEWER },
+                                )
+                                SettingsCategoryRow(
+                                    icon = Icons.Outlined.Dashboard,
+                                    title = behaviorSectionTitle,
+                                    subtitle = stringResource(R.string.settings_hub_nav_behavior_desc),
+                                    onClick = { activeCategory = SettingsCategory.NAVIGATION_BEHAVIOR },
+                                )
+                                SettingsCategoryRow(
+                                    icon = Icons.Outlined.Security,
+                                    title = privacySectionTitle,
+                                    subtitle = stringResource(R.string.settings_hub_privacy_desc),
+                                    showBadge = Build.VERSION.SDK_INT <= 29 && !hasStorageAccess,
+                                    onClick = { activeCategory = SettingsCategory.PRIVACY_SECURITY },
+                                )
+                                SettingsCategoryRow(
+                                    icon = Icons.Outlined.Notifications,
+                                    title = memoriesSectionTitle,
+                                    subtitle = stringResource(R.string.settings_hub_memories_desc),
+                                    onClick = { activeCategory = SettingsCategory.MEMORIES },
+                                )
+                                SettingsCategoryRow(
+                                    icon = Icons.Outlined.CleaningServices,
+                                    title = storageSectionTitle,
+                                    subtitle = stringResource(R.string.settings_hub_storage_desc),
+                                    showBadge = autoBackupExpired,
+                                    onClick = { activeCategory = SettingsCategory.STORAGE },
+                                )
+                                SettingsCategoryRow(
+                                    icon = Icons.Outlined.Language,
+                                    title = languageTitle,
+                                    subtitle = langLabel,
+                                    accentSubtitle = true,
+                                    onClick = { showLanguageDialog = true },
+                                )
+                                SettingsCategoryRow(
+                                    icon = Icons.Outlined.Info,
+                                    title = aboutTitle,
+                                    subtitle = aboutSubtitle,
+                                    onClick = onOpenAbout,
+                                )
                             }
-                        )
+                        }
+                        item(key = "hub_footer") {
+                            SettingsFooter(
+                                versionName = BuildConfig.VERSION_NAME,
+                                licenseLabel = "Apache-2.0",
+                                repoLabel = "github.com/agaruppa/minis-photo",
+                                onRepoClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/agaruppa/minis-photo"))
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    }
+                                },
+                            )
+                        }
                     }
-                }
-                if (showCustomAccents) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(customAccentsTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                } else {
+                    val isSearchView = viewKey == "search"
+                    val selectedCategory = if (isSearchView) null else runCatching { SettingsCategory.valueOf(viewKey) }.getOrNull()
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     ) {
-                        listOf(
-                            AccentColor.VIOLET to Brush.linearGradient(listOf(Color(0xFF8A4AF3), Color(0xFF6C5CE7))),
-                            AccentColor.LAPIS_MESOPOTAMIA to Brush.linearGradient(listOf(Color(0xFF1976D2), Color(0xFF0288D1))),
-                            AccentColor.EMERALD to Brush.linearGradient(listOf(Color(0xFF00897B), Color(0xFF26A69A))),
-                            AccentColor.ISHTAR_AMBER to Brush.linearGradient(listOf(Color(0xFFF57C00), Color(0xFFFFA726))),
-                            AccentColor.ROSE to Brush.linearGradient(listOf(Color(0xFFD81B60), Color(0xFFEC407A))),
-                            AccentColor.MONOCHROME to Brush.linearGradient(listOf(Color(0xFF18181B), Color(0xFFA1A1AA))),
-                        ).forEach { (accent, brush) ->
-                            val isSelected = settings.accentColor == accent
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(brush)
-                                    .clickable { preferences.setAccentColor(accent) }
-                                    .then(
-                                        if (isSelected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                        else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isSelected) {
+                        if (isSearchView && !hasAnyMatches) {
+                            item(key = "settings_empty_search") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 64.dp, horizontal = 24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
                                     Icon(
-                                        Icons.Outlined.Check,
+                                        Icons.Outlined.Search,
                                         contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(40.dp),
                                     )
-                                }
-                            }
-                        }
-                    }
-                        }
-                    }
-                }
-            }
-            SettingsSectionCard(appearanceBlocks)
-        }
-        }
-
-        // Section 2: Layout & Grid Customization
-        if ((isSearchView && hasAnyLayout) || selectedCategory == SettingsCategory.LAYOUT) {
-        if (isSearchView) {
-            item {
-                SettingsSectionHeader(Icons.Outlined.GridView, layoutSectionTitle)
-            }
-        }
-
-        item {
-            val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
-            val density = LocalDensity.current
-            val photoSpacingDp = settings.gridSpacing.dp.toFloat()
-            val photoAvailableWidth = (screenWidthDp - 2 * photoSpacingDp).coerceAtLeast(100f)
-
-            // Dynamic slider boundaries for Photos
-            val minPhotoDp = maxOf(36f, ((photoAvailableWidth + photoSpacingDp) / 6.8f - photoSpacingDp).coerceAtLeast(36f))
-            val maxPhotoDp = (photoAvailableWidth * 0.72f).coerceIn(160f, 320f)
-            val currentPhotoSize = settings.photoGridSize.coerceIn(minPhotoDp, maxPhotoDp)
-            val photoColumns = GridCalculations.calculatePhotoColumns(
-                screenWidthDp = screenWidthDp,
-                cellSizeDp = currentPhotoSize,
-                gridSpacingDp = photoSpacingDp,
-                density = density
-            )
-
-            // Dynamic slider boundaries for Albums
-            val albumSpacingDp = (settings.gridSpacing.dp + 8).toFloat()
-            val albumPaddingDp = 12f
-            val albumAvailableWidth = (screenWidthDp - 2 * albumPaddingDp).coerceAtLeast(100f)
-            val minAlbumDp = maxOf(48f, ((albumAvailableWidth + albumSpacingDp) / 4.8f - albumSpacingDp).coerceAtLeast(48f))
-            val maxAlbumDp = (albumAvailableWidth * 0.85f).coerceIn(200f, 420f)
-            val currentAlbumSize = settings.albumGridSize.coerceIn(minAlbumDp, maxAlbumDp)
-            val albumColumns = GridCalculations.calculateAlbumColumns(
-                screenWidthDp = screenWidthDp,
-                cellSizeDp = currentAlbumSize,
-                gridSpacingDp = settings.gridSpacing.dp.toFloat(),
-                density = density
-            )
-
-            val colorScheme = MaterialTheme.colorScheme
-            val materialYouTiles = listOf(
-                Triple(
-                    listOf(colorScheme.primaryContainer, colorScheme.primary.copy(alpha = 0.35f)),
-                    colorScheme.onPrimaryContainer,
-                    Icons.Outlined.PhotoCamera
-                ),
-                Triple(
-                    listOf(colorScheme.secondaryContainer, colorScheme.secondary.copy(alpha = 0.3f)),
-                    colorScheme.onSecondaryContainer,
-                    Icons.Outlined.Landscape
-                ),
-                Triple(
-                    listOf(colorScheme.tertiaryContainer, colorScheme.tertiary.copy(alpha = 0.35f)),
-                    colorScheme.onTertiaryContainer,
-                    Icons.Outlined.Videocam
-                ),
-                Triple(
-                    listOf(colorScheme.surfaceVariant, colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                    colorScheme.onSurfaceVariant,
-                    Icons.Outlined.AutoAwesome
-                ),
-                Triple(
-                    listOf(colorScheme.inversePrimary.copy(alpha = 0.45f), colorScheme.primaryContainer),
-                    colorScheme.primary,
-                    Icons.Outlined.WbSunny
-                ),
-                Triple(
-                    listOf(colorScheme.secondary.copy(alpha = 0.25f), colorScheme.tertiaryContainer),
-                    colorScheme.onSecondaryContainer,
-                    Icons.Outlined.Folder
-                ),
-                Triple(
-                    listOf(colorScheme.tertiary.copy(alpha = 0.25f), colorScheme.primaryContainer),
-                    colorScheme.onTertiaryContainer,
-                    Icons.Outlined.Image
-                ),
-                Triple(
-                    listOf(colorScheme.primary.copy(alpha = 0.2f), colorScheme.secondaryContainer),
-                    colorScheme.onPrimaryContainer,
-                    Icons.Outlined.PhotoAlbum
-                ),
-            )
-
-            val layoutBlocks = buildList<@Composable () -> Unit> {
-                if (showGridLayout) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(gridLayoutTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MinisFilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = settings.photoGridLayout == io.github.agaruppa.minisphoto.data.PhotoGridLayout.MOSAIC,
-                                    onClick = { preferences.setPhotoGridLayout(io.github.agaruppa.minisphoto.data.PhotoGridLayout.MOSAIC) },
-                                    label = { Text(gridLayoutMosaic, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                                )
-                                MinisFilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = settings.photoGridLayout == io.github.agaruppa.minisphoto.data.PhotoGridLayout.GRID,
-                                    onClick = { preferences.setPhotoGridLayout(io.github.agaruppa.minisphoto.data.PhotoGridLayout.GRID) },
-                                    label = { Text(gridLayoutSquare, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                                )
-                            }
-                        }
-                    }
-                }
-                if (showAnimateGifs) {
-                    add {
-                        SettingsSwitchRow(
-                            title = animateGifsTitle,
-                            subtitle = animateGifsDesc,
-                            checked = settings.animateGifThumbnails,
-                            onCheckedChange = { preferences.setAnimateGifThumbnails(it) }
-                        )
-                    }
-                }
-                if (showGroupRawJpeg) {
-                    add {
-                        SettingsSwitchRow(
-                            title = groupRawJpegTitle,
-                            subtitle = groupRawJpegDesc,
-                            checked = settings.groupRawJpegPairs,
-                            onCheckedChange = { preferences.setGroupRawJpegPairs(it) }
-                        )
-                    }
-                }
-                if (showFastScrollbarSetting) {
-                    add {
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.settings_fast_scrollbar_title),
-                            subtitle = stringResource(R.string.settings_fast_scrollbar_desc),
-                            checked = settings.showFastScrollbar,
-                            onCheckedChange = { preferences.setShowFastScrollbar(it) }
-                        )
-                    }
-                }
-                if (showCornerStyle) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(cornerStyleTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-
-                    // 2x2 grid for symmetrical, perfect alignment
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.cornerStyle == CornerStyle.SHARP,
-                                onClick = { preferences.setCornerStyle(CornerStyle.SHARP) },
-                                label = { Text(cornerSharp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.cornerStyle == CornerStyle.CLASSIC,
-                                onClick = { preferences.setCornerStyle(CornerStyle.CLASSIC) },
-                                label = { Text(cornerSubtle, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.cornerStyle == CornerStyle.ROUNDED,
-                                onClick = { preferences.setCornerStyle(CornerStyle.ROUNDED) },
-                                label = { Text(cornerRounded, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.cornerStyle == CornerStyle.SQUIRCLE,
-                                onClick = { preferences.setCornerStyle(CornerStyle.SQUIRCLE) },
-                                label = { Text(cornerPill, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                        }
-                    }
-                        }
-                    }
-                }
-                if (showGridSpacing) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(gridSpacingTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        GridSpacing.values().forEach { spacing ->
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.gridSpacing == spacing,
-                                onClick = { preferences.setGridSpacing(spacing) },
-                                label = {
                                     Text(
-                                        when (spacing) {
-                                            GridSpacing.COMPACT -> spacingCompact
-                                            GridSpacing.STANDARD -> spacingStandard
-                                            GridSpacing.RELAXED -> spacingRelaxed
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        textAlign = TextAlign.Center
+                                        text = stringResource(R.string.empty_search_settings, searchQuery.trim()),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
                                     )
                                 }
-                            )
+                            }
                         }
-                    }
+
+                        if (isSearchView && showLanguageSection) {
+                            item(key = "search_language") {
+                                SectionHeader(languageSectionTitle)
+                                SettingsAction(
+                                    title = languageTitle,
+                                    value = langLabel,
+                                    accentValue = true,
+                                    onClick = { showLanguageDialog = true },
+                                )
+                            }
                         }
-                    }
-                }
-                if (showPhotosTileSize) {
-                    add {
-                    // Photos Grid Tile Size & Live Preview
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(photosTileTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
 
-                        // Scaled Live Photos Grid Mockup (Dynamic Height, Full Width Fill)
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .wrapContentHeight()
-                                .animateContentSize(),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            val spacing = settings.gridSpacing.dp.dp
-                            val numRows = if (photoColumns <= 3) 1 else 2
-
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(spacing),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                for (row in 0 until numRows) {
+                        // Appearance & Theme
+                        if ((isSearchView && hasAnyAppearance) || selectedCategory == SettingsCategory.APPEARANCE) {
+                            item(key = "sec_appearance") {
+                                if (isSearchView) SectionHeader(appearanceSectionTitle)
+                                if (showMaterialYou) {
+                                    SettingsToggle(
+                                        title = materialYouTitle,
+                                        subtitle = materialYouDesc,
+                                        checked = settings.accentColor == AccentColor.MATERIAL_YOU,
+                                        onCheckedChange = { isChecked ->
+                                            preferences.setAccentColor(if (isChecked) AccentColor.MATERIAL_YOU else AccentColor.VIOLET)
+                                        },
+                                    )
+                                }
+                                if (showThemeMode) {
+                                    val themeValue = when (settings.themeMode) {
+                                        ThemeMode.SYSTEM -> themeSystemStr
+                                        ThemeMode.LIGHT -> themeLightStr
+                                        ThemeMode.DARK -> themeDarkStr
+                                    }
+                                    SettingsAction(
+                                        title = themeModeTitle,
+                                        value = if (minisThemeActive) materialYouTitle else themeValue,
+                                        subtitle = if (minisThemeActive) materialYouDesc else null,
+                                        enabled = !minisThemeActive,
+                                        onClick = { activePicker = SettingsPickerSheet.THEME_MODE },
+                                    )
+                                }
+                                if (showAmoled) {
+                                    SettingsToggle(
+                                        title = amoledTitle,
+                                        subtitle = if (minisThemeActive) materialYouDesc else amoledDesc,
+                                        checked = settings.amoledBlack,
+                                        enabled = !minisThemeActive,
+                                        onCheckedChange = { preferences.setAmoledBlack(it) },
+                                    )
+                                }
+                                if (showCustomAccents) {
+                                    SectionHeader(customAccentsTitle)
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(spacing),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        for (col in 0 until photoColumns) {
-                                            val index = (row * photoColumns + col) % materialYouTiles.size
-                                            val (gradient, tint, icon) = materialYouTiles[index]
+                                        listOf(
+                                            AccentColor.VIOLET to Brush.linearGradient(listOf(Color(0xFF8A4AF3), Color(0xFF6C5CE7))),
+                                            AccentColor.LAPIS_MESOPOTAMIA to Brush.linearGradient(listOf(Color(0xFF1976D2), Color(0xFF0288D1))),
+                                            AccentColor.EMERALD to Brush.linearGradient(listOf(Color(0xFF00897B), Color(0xFF26A69A))),
+                                            AccentColor.ISHTAR_AMBER to Brush.linearGradient(listOf(Color(0xFFF57C00), Color(0xFFFFA726))),
+                                            AccentColor.ROSE to Brush.linearGradient(listOf(Color(0xFFD81B60), Color(0xFFEC407A))),
+                                            AccentColor.MONOCHROME to Brush.linearGradient(listOf(Color(0xFF18181B), Color(0xFFA1A1AA))),
+                                        ).forEach { (accent, brush) ->
+                                            val isSelected = settings.accentColor == accent
                                             Box(
                                                 modifier = Modifier
-                                                    .weight(1f)
-                                                    .aspectRatio(1f)
-                                                    .clip(RoundedCornerShape(settings.cornerStyle.dp.dp))
-                                                    .background(Brush.linearGradient(gradient)),
+                                                    .size(40.dp)
+                                                    .clip(CircleShape)
+                                                    .background(brush)
+                                                    .clickable { preferences.setAccentColor(accent) }
+                                                    .then(
+                                                        if (isSelected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                                        else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape)
+                                                    ),
                                                 contentAlignment = Alignment.Center,
                                             ) {
-                                                Icon(
-                                                    icon,
-                                                    contentDescription = null,
-                                                    tint = tint.copy(alpha = 0.45f),
-                                                    modifier = Modifier.size(
-                                                        when {
-                                                            photoColumns >= 6 -> 11.dp
-                                                            photoColumns >= 5 -> 13.dp
-                                                            photoColumns >= 4 -> 15.dp
-                                                            photoColumns >= 3 -> 18.dp
-                                                            else -> 26.dp
-                                                        }
-                                                    ),
-                                                )
-                                                if (index == 0 && settings.showVideoDurationBadge) {
-                                                    Surface(
-                                                        color = Color.Black.copy(alpha = 0.65f),
-                                                        shape = RoundedCornerShape(3.dp),
-                                                        modifier = Modifier.align(Alignment.BottomStart).padding(if (photoColumns <= 2) 4.dp else 2.dp),
-                                                    ) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp),
-                                                        ) {
-                                                            Icon(
-                                                                Icons.Outlined.PlayArrow,
-                                                                contentDescription = null,
-                                                                tint = Color.White,
-                                                                modifier = Modifier.size(if (photoColumns <= 2) 10.dp else 6.5.dp),
-                                                            )
-                                                            Text("0:24", color = Color.White, fontSize = if (photoColumns <= 2) 9.sp else 6.5.sp, fontWeight = FontWeight.Bold)
-                                                        }
-                                                    }
-                                                } else if (index == 1 && settings.showMediaFormatBadge) {
-                                                    Surface(
-                                                        color = Color.Black.copy(alpha = 0.65f),
-                                                        shape = RoundedCornerShape(3.dp),
-                                                        modifier = Modifier.align(Alignment.BottomStart).padding(if (photoColumns <= 2) 4.dp else 2.dp),
-                                                    ) {
-                                                        Text("RAW", color = Color.White, fontSize = if (photoColumns <= 2) 9.sp else 6.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp))
-                                                    }
-                                                } else if (index == 2) {
+                                                if (isSelected) {
                                                     Icon(
-                                                        Icons.Filled.Favorite,
+                                                        Icons.Outlined.Check,
                                                         contentDescription = null,
-                                                        tint = tint.copy(alpha = 0.9f),
-                                                        modifier = Modifier
-                                                            .align(Alignment.TopEnd)
-                                                            .padding(if (photoColumns <= 2) 5.dp else 2.5.dp)
-                                                            .size(if (photoColumns <= 2) 14.dp else 8.dp),
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(20.dp),
                                                     )
                                                 }
                                             }
@@ -1222,1256 +859,716 @@ fun SettingsScreen(
                             }
                         }
 
-                        // Column Presets for Photos
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            listOf(2, 3, 4, 5, 6).forEach { targetCols ->
-                                val isCurrentCol = photoColumns == targetCols
-                                MinisFilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = isCurrentCol,
-                                    onClick = {
-                                        val idealDp = GridCalculations.idealPhotoCellSizeForColumns(
-                                            targetCols = targetCols,
-                                            screenWidthDp = screenWidthDp,
-                                            gridSpacingDp = photoSpacingDp,
-                                            density = density
-                                        ).coerceIn(minPhotoDp, maxPhotoDp)
-                                        preferences.setPhotoGridSize(idealDp)
-                                    },
-                                    label = {
-                                        Text(
-                                            "$targetCols",
-                                            modifier = Modifier.fillMaxWidth(),
-                                            textAlign = TextAlign.Center,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isCurrentCol) FontWeight.Bold else FontWeight.Medium,
-                                        )
-                                    },
-                                    shape = CircleShape,
+                        // Layout & Grid
+                        if ((isSearchView && hasAnyLayout) || selectedCategory == SettingsCategory.LAYOUT) {
+                            item(key = "sec_layout") {
+                                if (isSearchView) SectionHeader(layoutSectionTitle)
+                                LayoutSettingsContent(
+                                    settings = settings,
+                                    preferences = preferences,
+                                    showGridLayout = showGridLayout,
+                                    showAnimateGifs = showAnimateGifs,
+                                    showGroupRawJpeg = showGroupRawJpeg,
+                                    showFastScrollbarSetting = showFastScrollbarSetting,
+                                    showCornerStyle = showCornerStyle,
+                                    showGridSpacing = showGridSpacing,
+                                    showPhotosTileSize = showPhotosTileSize,
+                                    showAlbumsTileSize = showAlbumsTileSize,
+                                    onOpenGridLayout = { activePicker = SettingsPickerSheet.GRID_LAYOUT },
+                                    onOpenCornerStyle = { activePicker = SettingsPickerSheet.CORNER_STYLE },
+                                    onOpenGridSpacing = { activePicker = SettingsPickerSheet.GRID_SPACING },
                                 )
                             }
                         }
 
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = CircleShape,
-                            ) {
-                                Text(
-                                    "${currentPhotoSize.roundToInt()} dp · $photoColumns ${if (photoColumns == 1) "col" else "cols"}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                )
-                            }
-                        }
-
-                        Slider(
-                            value = currentPhotoSize,
-                            onValueChange = { preferences.setPhotoGridSize(it) },
-                            valueRange = minPhotoDp..maxPhotoDp,
-                        )
-                    }
-                    }
-                }
-                if (showAlbumsTileSize) {
-                    add {
-                    // Albums Grid Tile Size & Live Preview
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(albumsTileTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-
-                        // Compact Scaled Live Albums Grid Mockup
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(98.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                val sampleAlbums = listOf(
-                                    Triple(stringResource(R.string.album_sample_camera), listOf(colorScheme.primaryContainer, colorScheme.primary.copy(alpha = 0.35f)), colorScheme.onPrimaryContainer),
-                                    Triple(stringResource(R.string.album_sample_screenshots), listOf(colorScheme.secondaryContainer, colorScheme.secondary.copy(alpha = 0.3f)), colorScheme.onSecondaryContainer),
-                                    Triple(stringResource(R.string.album_sample_downloads), listOf(colorScheme.tertiaryContainer, colorScheme.tertiary.copy(alpha = 0.35f)), colorScheme.onTertiaryContainer),
-                                    Triple(stringResource(R.string.album_sample_wallpapers), listOf(colorScheme.surfaceVariant, colorScheme.surfaceVariant.copy(alpha = 0.6f)), colorScheme.onSurfaceVariant),
-                                )
-                                val countShown = minOf(albumColumns, sampleAlbums.size)
-                                for (i in 0 until countShown) {
-                                    val (albumName, albumGrad, albumTint) = sampleAlbums[i]
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight(),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        // Timeline & Badges
+                        if ((isSearchView && hasAnyBadges) || selectedCategory == SettingsCategory.TIMELINE_BADGES) {
+                            item(key = "sec_badges") {
+                                if (isSearchView) SectionHeader(badgesSectionTitle)
+                                if (showTimelineDateSource) {
+                                    SettingsAction(
+                                        title = timelineDateSourceTitle,
+                                        value = stringResource(settings.timelineDateSource.getTitleRes()),
+                                        subtitle = stringResource(settings.timelineDateSource.getDescriptionRes()),
+                                        onClick = { activePicker = SettingsPickerSheet.TIMELINE_DATE_SOURCE },
+                                    )
+                                }
+                                if (showTimeline) {
+                                    SettingsToggle(
+                                        title = timelineTitle,
+                                        subtitle = timelineDesc,
+                                        checked = settings.showTimelineHeaders,
+                                        onCheckedChange = { preferences.setShowTimelineHeaders(it) },
+                                    )
+                                    AnimatedVisibility(
+                                        visible = settings.showTimelineHeaders,
+                                        enter = fadeIn() + expandVertically(),
+                                        exit = fadeOut() + shrinkVertically(),
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                                                .clip(RoundedCornerShape(settings.cornerStyle.dp.dp))
-                                                .background(Brush.linearGradient(albumGrad)),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.Folder,
-                                                contentDescription = null,
-                                                tint = albumTint.copy(alpha = 0.5f),
-                                                modifier = Modifier.size(if (albumColumns >= 3) 14.dp else 20.dp),
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            SettingsAction(
+                                                title = dateFormatTitle,
+                                                value = if (settings.timelineDateFormat == TimelineDateFormat.CUSTOM) {
+                                                    "${stringResource(R.string.settings_date_format_custom)} (${settings.customTimelineDateFormat})"
+                                                } else {
+                                                    stringResource(settings.timelineDateFormat.getDisplayNameRes())
+                                                },
+                                                accentValue = true,
+                                                onClick = { showDateFormatDialog = true },
                                             )
-                                        }
-                                        Text(
-                                            albumName,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontSize = if (albumColumns >= 3) 8.sp else 9.5.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            textAlign = TextAlign.Center,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Column Presets for Albums
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            listOf(1, 2, 3, 4).forEach { targetCols ->
-                                val isCurrentCol = albumColumns == targetCols
-                                MinisFilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = isCurrentCol,
-                                    onClick = {
-                                        val idealDp = GridCalculations.idealAlbumCellSizeForColumns(
-                                            targetCols = targetCols,
-                                            screenWidthDp = screenWidthDp,
-                                            gridSpacingDp = settings.gridSpacing.dp.toFloat(),
-                                            density = density
-                                        ).coerceIn(minAlbumDp, maxAlbumDp)
-                                        preferences.setAlbumGridSize(idealDp)
-                                    },
-                                    label = {
-                                        Text(
-                                            "$targetCols",
-                                            modifier = Modifier.fillMaxWidth(),
-                                            textAlign = TextAlign.Center,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isCurrentCol) FontWeight.Bold else FontWeight.Medium,
-                                        )
-                                    },
-                                    shape = CircleShape,
-                                )
-                            }
-                        }
-
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = CircleShape,
-                            ) {
-                                Text(
-                                    "${currentAlbumSize.roundToInt()} dp · $albumColumns ${if (albumColumns == 1) "col" else "cols"}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                )
-                            }
-                        }
-
-                        Slider(
-                            value = currentAlbumSize,
-                            onValueChange = { preferences.setAlbumGridSize(it) },
-                            valueRange = minAlbumDp..maxAlbumDp,
-                        )
-                    }
-                    }
-                }
-            }
-            SettingsSectionCard(layoutBlocks)
-        }
-        }
-
-        // Section 3: Media Badges & Timeline
-        if ((isSearchView && hasAnyBadges) || selectedCategory == SettingsCategory.TIMELINE_BADGES) {
-        if (isSearchView) {
-            item {
-                SettingsSectionHeader(Icons.Outlined.ViewDay, badgesSectionTitle)
-            }
-        }
-
-        item {
-            val badgeBlocks = buildList<@Composable () -> Unit> {
-                if (showTimelineDateSource) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                timelineDateSourceTitle,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                stringResource(settings.timelineDateSource.getDescriptionRes()),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            @OptIn(ExperimentalLayoutApi::class)
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                io.github.agaruppa.minisphoto.data.TimelineDateSource.entries.forEach { source ->
-                                    MinisFilterChip(
-                                        selected = settings.timelineDateSource == source,
-                                        onClick = { preferences.setTimelineDateSource(source) },
-                                        label = {
-                                            Text(
-                                                stringResource(source.getTitleRes()),
-                                                maxLines = 1,
-                                                softWrap = false,
+                                            SettingsToggle(
+                                                title = relativeDatesTitle,
+                                                subtitle = relativeDatesDesc,
+                                                checked = settings.useRelativeDates,
+                                                onCheckedChange = { preferences.setUseRelativeDates(it) },
                                             )
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                if (showTimeline) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SettingsSwitchRow(
-                        title = timelineTitle,
-                        subtitle = timelineDesc,
-                        checked = settings.showTimelineHeaders,
-                        onCheckedChange = { preferences.setShowTimelineHeaders(it) }
-                    )
-
-                    AnimatedVisibility(
-                        visible = settings.showTimelineHeaders,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { showDateFormatDialog = true }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        dateFormatTitle,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        if (settings.timelineDateFormat == TimelineDateFormat.CUSTOM) {
-                                            "${stringResource(R.string.settings_date_format_custom)} (${settings.customTimelineDateFormat})"
-                                        } else {
-                                            stringResource(settings.timelineDateFormat.getDisplayNameRes())
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.ArrowForwardIos,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-                            SettingsSwitchRow(
-                                title = relativeDatesTitle,
-                                subtitle = relativeDatesDesc,
-                                checked = settings.useRelativeDates,
-                                onCheckedChange = { preferences.setUseRelativeDates(it) }
-                            )
-
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-                            SettingsSwitchRow(
-                                title = dayOfWeekTitle,
-                                subtitle = dayOfWeekDesc,
-                                checked = settings.showDayOfWeek,
-                                onCheckedChange = { preferences.setShowDayOfWeek(it) }
-                            )
-
-                            AnimatedVisibility(
-                                visible = settings.showDayOfWeek,
-                                enter = fadeIn() + expandVertically(),
-                                exit = fadeOut() + shrinkVertically()
-                            ) {
-                                Column {
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f), modifier = Modifier.padding(bottom = 14.dp))
-
-                                    SettingsSwitchRow(
-                                        title = abbrevDayTitle,
-                                        subtitle = abbrevDayDesc,
-                                        checked = settings.abbreviateDayOfWeek,
-                                        onCheckedChange = { preferences.setAbbreviateDayOfWeek(it) }
-                                    )
-                                }
-                            }
-
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-                            SettingsSwitchRow(
-                                title = smartYearTitle,
-                                subtitle = smartYearDesc,
-                                checked = settings.smartYearHiding,
-                                onCheckedChange = { preferences.setSmartYearHiding(it) }
-                            )
-                        }
-                    }
-                        }
-                    }
-                }
-                if (showBadgeDuration) {
-                    add {
-                        SettingsSwitchRow(
-                            title = badgeDurationTitle,
-                            subtitle = badgeDurationDesc,
-                            checked = settings.showVideoDurationBadge,
-                            onCheckedChange = { preferences.setShowVideoDurationBadge(it) }
-                        )
-                    }
-                }
-                if (showBadgeFormats) {
-                    add {
-                        SettingsSwitchRow(
-                            title = badgeFormatsTitle,
-                            subtitle = badgeFormatsDesc,
-                            checked = settings.showMediaFormatBadge,
-                            onCheckedChange = { preferences.setShowMediaFormatBadge(it) }
-                        )
-                    }
-                }
-                if (showAlbumCount) {
-                    add {
-                        SettingsSwitchRow(
-                            title = albumCountTitle,
-                            subtitle = albumCountDesc,
-                            checked = settings.showAlbumCount,
-                            onCheckedChange = { preferences.setShowAlbumCount(it) }
-                        )
-                    }
-                }
-                if (showAlbumLabels) {
-                    add {
-                        SettingsSwitchRow(
-                            title = albumLabelsTitle,
-                            subtitle = albumLabelsDesc,
-                            checked = settings.showAlbumLabels,
-                            onCheckedChange = { preferences.setShowAlbumLabels(it) }
-                        )
-                    }
-                }
-                if (showFileNamesSetting) {
-                    add {
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.settings_file_names_title),
-                            subtitle = stringResource(R.string.settings_file_names_desc),
-                            checked = settings.showFileNames,
-                            onCheckedChange = { preferences.setShowFileNames(it) }
-                        )
-                    }
-                }
-            }
-            SettingsSectionCard(badgeBlocks)
-        }
-        }
-
-        // Section 4: Viewer & Playback
-        if ((isSearchView && hasAnyViewer) || selectedCategory == SettingsCategory.VIEWER) {
-        if (isSearchView) {
-            item {
-                SettingsSectionHeader(Icons.Outlined.PlayCircle, viewerSectionTitle)
-            }
-        }
-
-        item {
-            val viewerBlocks = buildList<@Composable () -> Unit> {
-                if (showViewerBottomBarSetting) {
-                    add {
-                        ViewerBottomBarSettingsRow(
-                            selectedCount = settings.viewerBottomActions.size,
-                            onClick = { showViewerBarCustomizer = true },
-                        )
-                    }
-                }
-                if (showViewerHeader) {
-                    add {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { showViewerHeaderDialog = true }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    viewerHeaderTitle,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    viewerHeaderStyleLabel,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Icon(
-                                Icons.AutoMirrored.Outlined.ArrowForwardIos,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-                if (showAutoplay) {
-                    add {
-                        SettingsSwitchRow(
-                            title = autoplayTitle,
-                            subtitle = autoplayDesc,
-                            checked = settings.autoPlayVideo,
-                            onCheckedChange = { preferences.setAutoPlayVideo(it) }
-                        )
-                    }
-                }
-                if (showLoop) {
-                    add {
-                        SettingsSwitchRow(
-                            title = loopTitle,
-                            subtitle = loopDesc,
-                            checked = settings.loopVideo,
-                            onCheckedChange = { preferences.setLoopVideo(it) }
-                        )
-                    }
-                }
-                if (showVideoDoubleTap) {
-                    add {
-                        SettingsSwitchRow(
-                            title = videoDoubleTapTitle,
-                            subtitle = videoDoubleTapDesc,
-                            checked = settings.videoDoubleTapToZoom,
-                            onCheckedChange = { preferences.setVideoDoubleTapToZoom(it) }
-                        )
-                    }
-                }
-                if (showVideoGestures) {
-                    add {
-                        SettingsSwitchRow(
-                            title = videoGesturesTitle,
-                            subtitle = videoGesturesDesc,
-                            checked = settings.videoGestureControls,
-                            onCheckedChange = { preferences.setVideoGestureControls(it) }
-                        )
-                    }
-                }
-                if (showUserComments) {
-                    add {
-                        SettingsSwitchRow(
-                            title = userCommentsTitle,
-                            subtitle = userCommentsDesc,
-                            checked = settings.showViewerUserComments,
-                            onCheckedChange = { preferences.setShowViewerUserComments(it) }
-                        )
-                    }
-                }
-                if (showFilmstrip) {
-                    add {
-                        SettingsSwitchRow(
-                            title = filmstripTitle,
-                            subtitle = filmstripDesc,
-                            checked = settings.showFilmstrip,
-                            onCheckedChange = { preferences.setShowFilmstrip(it) }
-                        )
-                    }
-                }
-                if (showPinchRotate) {
-                    add {
-                        SettingsSwitchRow(
-                            title = pinchRotateTitle,
-                            subtitle = pinchRotateDesc,
-                            checked = settings.pinchToRotate,
-                            onCheckedChange = { preferences.setPinchToRotate(it) }
-                        )
-                    }
-                }
-                if (showImageRotateBtn) {
-                    add {
-                        SettingsSwitchRow(
-                            title = imageRotateBtnTitle,
-                            subtitle = imageRotateBtnDesc,
-                            checked = settings.showImageRotateButton,
-                            onCheckedChange = { preferences.setShowImageRotateButton(it) }
-                        )
-                    }
-                }
-                if (showMultiStageZoom) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SettingsSwitchRow(
-                        title = multiStageZoomTitle,
-                        subtitle = multiStageZoomDesc,
-                        checked = settings.multiStageZoom,
-                        onCheckedChange = { preferences.setMultiStageZoom(it) }
-                    )
-
-                    AnimatedVisibility(
-                        visible = !settings.multiStageZoom,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-                            Text(zoomScaleTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(2.0f, 2.5f, 3.0f, 4.0f).forEach { zoom ->
-                                    MinisFilterChip(
-                                        modifier = Modifier.weight(1f),
-                                        selected = settings.doubleTapZoomLevel == zoom,
-                                        onClick = { preferences.setDoubleTapZoomLevel(zoom) },
-                                        label = { Text("${zoom}×", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                                    )
-                                }
-                                MinisFilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = settings.doubleTapZoomLevel == -1.0f,
-                                    onClick = { preferences.setDoubleTapZoomLevel(-1.0f) },
-                                    label = { Text("1:1", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                                )
-                            }
-                        }
-                    }
-                        }
-                    }
-                }
-            }
-            SettingsSectionCard(viewerBlocks)
-        }
-        }
-
-        // Section: Memories & Notifications
-        if ((isSearchView && showMemories) || selectedCategory == SettingsCategory.MEMORIES) {
-        if (isSearchView) {
-            item {
-                SettingsSectionHeader(Icons.Outlined.Notifications, memoriesSectionTitle)
-            }
-        }
-
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SettingsSwitchRow(
-                        title = memoriesNotifTitle,
-                        subtitle = memoriesNotifDesc,
-                        checked = settings.memoriesNotificationEnabled,
-                        onCheckedChange = { enabled ->
-                            preferences.setMemoriesNotificationEnabled(enabled)
-                            io.github.agaruppa.minisphoto.MemoriesNotifications.schedule(
-                                context = context,
-                                enabled = enabled,
-                                hour = settings.memoriesNotificationHour,
-                                minute = settings.memoriesNotificationMinute
-                            )
-                        }
-                    )
-
-                    AnimatedVisibility(
-                        visible = settings.memoriesNotificationEnabled,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
-                        Column {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), modifier = Modifier.padding(vertical = 6.dp))
-
-                            val formattedTime = remember(settings.memoriesNotificationHour, settings.memoriesNotificationMinute) {
-                                val cal = java.util.Calendar.getInstance().apply {
-                                    set(java.util.Calendar.HOUR_OF_DAY, settings.memoriesNotificationHour)
-                                    set(java.util.Calendar.MINUTE, settings.memoriesNotificationMinute)
-                                }
-                                java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(cal.time)
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showTimePickerDialog = true }
-                                    .padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                    Text(
-                                        text = memoriesTimeTitle,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        text = memoriesTimeDesc,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    modifier = Modifier.clickable { showTimePickerDialog = true }
-                                ) {
-                                    Text(
-                                        text = formattedTime,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        }
-
-        // Section 5: Navigation & Behavior
-        if ((isSearchView && hasAnyNavBehavior) || selectedCategory == SettingsCategory.NAVIGATION_BEHAVIOR) {
-        if (isSearchView) {
-            item {
-                SettingsSectionHeader(Icons.Outlined.Dashboard, behaviorSectionTitle)
-            }
-        }
-
-        item {
-            val behaviorBlocks = buildList<@Composable () -> Unit> {
-                if (showNavTabs) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(navTabsTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(navTabsDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.showMediaTab,
-                                onClick = {
-                                    val next = !settings.showMediaTab
-                                    preferences.setShowMediaTab(next)
-                                    if (!next && settings.startupTab == StartupTab.MEDIA) {
-                                        val fallback = when {
-                                            settings.showAlbumsTab -> StartupTab.ALBUMS
-                                            settings.showFavoritesTab -> StartupTab.FAVORITES
-                                            settings.showLibraryTab -> StartupTab.LIBRARY
-                                            else -> StartupTab.MEDIA
-                                        }
-                                        preferences.setStartupTab(fallback)
-                                    }
-                                },
-                                label = { Text(tabMediaStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.showAlbumsTab,
-                                onClick = {
-                                    val next = !settings.showAlbumsTab
-                                    preferences.setShowAlbumsTab(next)
-                                    if (!next && settings.startupTab == StartupTab.ALBUMS) {
-                                        val fallback = when {
-                                            settings.showMediaTab -> StartupTab.MEDIA
-                                            settings.showFavoritesTab -> StartupTab.FAVORITES
-                                            settings.showLibraryTab -> StartupTab.LIBRARY
-                                            else -> StartupTab.MEDIA
-                                        }
-                                        preferences.setStartupTab(fallback)
-                                    }
-                                },
-                                label = { Text(tabAlbumsStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.showFavoritesTab,
-                                onClick = {
-                                    val next = !settings.showFavoritesTab
-                                    preferences.setShowFavoritesTab(next)
-                                    if (!next && settings.startupTab == StartupTab.FAVORITES) {
-                                        val fallback = when {
-                                            settings.showMediaTab -> StartupTab.MEDIA
-                                            settings.showAlbumsTab -> StartupTab.ALBUMS
-                                            settings.showLibraryTab -> StartupTab.LIBRARY
-                                            else -> StartupTab.MEDIA
-                                        }
-                                        preferences.setStartupTab(fallback)
-                                    }
-                                },
-                                label = { Text(tabFavoritesStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.showLibraryTab,
-                                onClick = {
-                                    val next = !settings.showLibraryTab
-                                    preferences.setShowLibraryTab(next)
-                                    if (!next && settings.startupTab == StartupTab.LIBRARY) {
-                                        val fallback = when {
-                                            settings.showMediaTab -> StartupTab.MEDIA
-                                            settings.showAlbumsTab -> StartupTab.ALBUMS
-                                            settings.showFavoritesTab -> StartupTab.FAVORITES
-                                            settings.showVaultTab -> StartupTab.VAULT
-                                            else -> StartupTab.MEDIA
-                                        }
-                                        preferences.setStartupTab(fallback)
-                                    }
-                                },
-                                label = { Text(tabLibraryStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MinisFilterChip(
-                                modifier = Modifier.fillMaxWidth(),
-                                selected = settings.showVaultTab,
-                                onClick = {
-                                    preferences.setShowVaultTab(!settings.showVaultTab)
-                                },
-                                label = { Text(tabVaultStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                        }
-                    }
-                        }
-                    }
-                }
-                if (showTiltNavIcons) {
-                    add {
-                        SettingsSwitchRow(
-                            title = tiltNavIconsTitle,
-                            subtitle = tiltNavIconsDesc,
-                            checked = settings.tiltNavIcons,
-                            onCheckedChange = { preferences.setTiltNavIcons(it) }
-                        )
-                    }
-                }
-                if (showNavBarStyle) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(navBarStyleTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                MinisFilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = settings.navBarStyle == NavBarStyle.DOCKED,
-                                    onClick = { preferences.setNavBarStyle(NavBarStyle.DOCKED) },
-                                    label = { Text(navBarDockedStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                                )
-                                MinisFilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = settings.navBarStyle == NavBarStyle.FLOATING,
-                                    onClick = { preferences.setNavBarStyle(NavBarStyle.FLOATING) },
-                                    label = { Text(navBarFloatingStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                                )
-                            }
-                        }
-                    }
-                }
-                if (showNavLabelMode) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(navLabelModeTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                MinisFilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = settings.navLabelMode == NavLabelMode.ALWAYS,
-                                    onClick = { preferences.setNavLabelMode(NavLabelMode.ALWAYS) },
-                                    label = { Text(navLabelAlwaysStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                )
-                                MinisFilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = settings.navLabelMode == NavLabelMode.SELECTED_ONLY,
-                                    onClick = { preferences.setNavLabelMode(NavLabelMode.SELECTED_ONLY) },
-                                    label = { Text(navLabelSelectedStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                )
-                                MinisFilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = settings.navLabelMode == NavLabelMode.HIDDEN,
-                                    onClick = { preferences.setNavLabelMode(NavLabelMode.HIDDEN) },
-                                    label = { Text(navLabelHiddenStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                )
-                            }
-                        }
-                    }
-                }
-                if (showSelectionPillSetting) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SettingsSwitchRow(
-                                title = floatingSelectionTitle,
-                                subtitle = floatingSelectionDesc,
-                                checked = settings.useFloatingSelectionToolbar,
-                                onCheckedChange = { preferences.setUseFloatingSelectionToolbar(it) }
-                            )
-                            AnimatedVisibility(
-                                visible = settings.useFloatingSelectionToolbar,
-                                enter = fadeIn() + expandVertically(),
-                                exit = fadeOut() + shrinkVertically()
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable { showSelectionPillCustomizer = true }
-                                            .padding(vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(end = 12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            SettingsToggle(
+                                                title = dayOfWeekTitle,
+                                                subtitle = dayOfWeekDesc,
+                                                checked = settings.showDayOfWeek,
+                                                onCheckedChange = { preferences.setShowDayOfWeek(it) },
+                                            )
+                                            AnimatedVisibility(
+                                                visible = settings.showDayOfWeek,
+                                                enter = fadeIn() + expandVertically(),
+                                                exit = fadeOut() + shrinkVertically(),
                                             ) {
-                                                Icon(
-                                                    Icons.Outlined.Tune,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Text(
-                                                    selectionPillTitle,
-                                                    style = MaterialTheme.typography.bodyLarge,
-                                                    fontWeight = FontWeight.Medium
+                                                SettingsToggle(
+                                                    title = abbrevDayTitle,
+                                                    subtitle = abbrevDayDesc,
+                                                    checked = settings.abbreviateDayOfWeek,
+                                                    onCheckedChange = { preferences.setAbbreviateDayOfWeek(it) },
                                                 )
                                             }
-                                            Text(
-                                                selectionPillDesc,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            SettingsToggle(
+                                                title = smartYearTitle,
+                                                subtitle = smartYearDesc,
+                                                checked = settings.smartYearHiding,
+                                                onCheckedChange = { preferences.setSmartYearHiding(it) },
                                             )
                                         }
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = MaterialTheme.colorScheme.secondaryContainer
-                                        ) {
-                                            Text(
-                                                text = "${settings.selectionPillActions.size}/${ALL_SELECTION_PILL_ACTIONS.size}",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                            )
-                                        }
-                                        Spacer(Modifier.width(8.dp))
-                                        Icon(
-                                            Icons.AutoMirrored.Outlined.ArrowForwardIos,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(16.dp)
+                                    }
+                                }
+                                if (showBadgeDuration) {
+                                    SettingsToggle(
+                                        title = badgeDurationTitle,
+                                        subtitle = badgeDurationDesc,
+                                        checked = settings.showVideoDurationBadge,
+                                        onCheckedChange = { preferences.setShowVideoDurationBadge(it) },
+                                    )
+                                }
+                                if (showBadgeFormats) {
+                                    SettingsToggle(
+                                        title = badgeFormatsTitle,
+                                        subtitle = badgeFormatsDesc,
+                                        checked = settings.showMediaFormatBadge,
+                                        onCheckedChange = { preferences.setShowMediaFormatBadge(it) },
+                                    )
+                                }
+                                if (showAlbumCount) {
+                                    SettingsToggle(
+                                        title = albumCountTitle,
+                                        subtitle = albumCountDesc,
+                                        checked = settings.showAlbumCount,
+                                        onCheckedChange = { preferences.setShowAlbumCount(it) },
+                                    )
+                                }
+                                if (showAlbumLabels) {
+                                    SettingsToggle(
+                                        title = albumLabelsTitle,
+                                        subtitle = albumLabelsDesc,
+                                        checked = settings.showAlbumLabels,
+                                        onCheckedChange = { preferences.setShowAlbumLabels(it) },
+                                    )
+                                }
+                                if (showFileNamesSetting) {
+                                    SettingsToggle(
+                                        title = stringResource(R.string.settings_file_names_title),
+                                        subtitle = stringResource(R.string.settings_file_names_desc),
+                                        checked = settings.showFileNames,
+                                        onCheckedChange = { preferences.setShowFileNames(it) },
+                                    )
+                                }
+                            }
+                        }
+
+                        // Viewer & Playback
+                        if ((isSearchView && hasAnyViewer) || selectedCategory == SettingsCategory.VIEWER) {
+                            item(key = "sec_viewer") {
+                                if (isSearchView) SectionHeader(viewerSectionTitle)
+                                if (showViewerBottomBarSetting) {
+                                    SettingsAction(
+                                        title = stringResource(R.string.settings_viewer_bottom_bar_title),
+                                        value = "${settings.viewerBottomActions.size}/${ALL_VIEWER_BOTTOM_ACTIONS.size}",
+                                        subtitle = stringResource(R.string.settings_viewer_bottom_bar_desc),
+                                        onClick = { showViewerBarCustomizer = true },
+                                    )
+                                }
+                                if (showViewerHeader) {
+                                    SettingsAction(
+                                        title = viewerHeaderTitle,
+                                        value = viewerHeaderStyleLabel,
+                                        accentValue = true,
+                                        onClick = { showViewerHeaderDialog = true },
+                                    )
+                                }
+                                if (showAutoplay) {
+                                    SettingsToggle(autoplayTitle, autoplayDesc, settings.autoPlayVideo) { preferences.setAutoPlayVideo(it) }
+                                }
+                                if (showLoop) {
+                                    SettingsToggle(loopTitle, loopDesc, settings.loopVideo) { preferences.setLoopVideo(it) }
+                                }
+                                if (showVideoDoubleTap) {
+                                    SettingsToggle(videoDoubleTapTitle, videoDoubleTapDesc, settings.videoDoubleTapToZoom) { preferences.setVideoDoubleTapToZoom(it) }
+                                }
+                                if (showVideoGestures) {
+                                    SettingsToggle(videoGesturesTitle, videoGesturesDesc, settings.videoGestureControls) { preferences.setVideoGestureControls(it) }
+                                }
+                                if (showUserComments) {
+                                    SettingsToggle(userCommentsTitle, userCommentsDesc, settings.showViewerUserComments) { preferences.setShowViewerUserComments(it) }
+                                }
+                                if (showFilmstrip) {
+                                    SettingsToggle(filmstripTitle, filmstripDesc, settings.showFilmstrip) { preferences.setShowFilmstrip(it) }
+                                }
+                                if (showPinchRotate) {
+                                    SettingsToggle(pinchRotateTitle, pinchRotateDesc, settings.pinchToRotate) { preferences.setPinchToRotate(it) }
+                                }
+                                if (showImageRotateBtn) {
+                                    SettingsToggle(imageRotateBtnTitle, imageRotateBtnDesc, settings.showImageRotateButton) { preferences.setShowImageRotateButton(it) }
+                                }
+                                if (showMultiStageZoom) {
+                                    SettingsToggle(multiStageZoomTitle, multiStageZoomDesc, settings.multiStageZoom) { preferences.setMultiStageZoom(it) }
+                                    AnimatedVisibility(
+                                        visible = !settings.multiStageZoom,
+                                        enter = fadeIn() + expandVertically(),
+                                        exit = fadeOut() + shrinkVertically(),
+                                    ) {
+                                        val zoomLabel = if (settings.doubleTapZoomLevel == -1.0f) "1:1" else "${settings.doubleTapZoomLevel}×"
+                                        SettingsAction(
+                                            title = zoomScaleTitle,
+                                            value = zoomLabel,
+                                            onClick = { activePicker = SettingsPickerSheet.DOUBLE_TAP_ZOOM },
                                         )
                                     }
                                 }
                             }
                         }
-                    }
-                }
-                if (showAlbumFilters) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(albumTopTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
 
-                    SettingsSwitchRow(
-                        title = albumFiltersTitle,
-                        subtitle = albumFiltersDesc,
-                        checked = settings.showAlbumFilterChips,
-                        onCheckedChange = { preferences.setShowAlbumFilterChips(it) }
-                    )
-                        }
-                    }
-                }
-                if (showGlobalAlbumSearch) {
-                    add {
-                        SettingsSwitchRow(
-                            title = globalAlbumSearchTitle,
-                            subtitle = globalAlbumSearchDesc,
-                            checked = settings.globalAlbumSearch,
-                            onCheckedChange = { preferences.setGlobalAlbumSearch(it) }
-                        )
-                    }
-                }
-                if (showHiddenItemsToggle) {
-                    add {
-                        SettingsSwitchRow(
-                            title = showHiddenItemsTitle,
-                            subtitle = showHiddenItemsDesc,
-                            checked = settings.showHiddenItems,
-                            onCheckedChange = onToggleShowHiddenItems
-                        )
-                    }
-                }
-                if (showStartupTab) {
-                    add {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(startupTabTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.startupTab == StartupTab.MEDIA,
-                                enabled = settings.showMediaTab,
-                                onClick = { preferences.setStartupTab(StartupTab.MEDIA) },
-                                label = { Text(tabMediaStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.startupTab == StartupTab.ALBUMS,
-                                enabled = settings.showAlbumsTab,
-                                onClick = { preferences.setStartupTab(StartupTab.ALBUMS) },
-                                label = { Text(tabAlbumsStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.startupTab == StartupTab.FAVORITES,
-                                enabled = settings.showFavoritesTab,
-                                onClick = { preferences.setStartupTab(StartupTab.FAVORITES) },
-                                label = { Text(tabFavoritesStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.startupTab == StartupTab.LIBRARY,
-                                enabled = settings.showLibraryTab,
-                                onClick = { preferences.setStartupTab(StartupTab.LIBRARY) },
-                                label = { Text(tabLibraryStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-                            )
-                        }
-                        if (settings.showVaultTab) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MinisFilterChip(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    selected = settings.startupTab == StartupTab.VAULT,
-                                    enabled = settings.showVaultTab,
-                                    onClick = { preferences.setStartupTab(StartupTab.VAULT) },
-                                    label = { Text(tabVaultStr, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
+                        // Memories & Notifications
+                        if ((isSearchView && showMemories) || selectedCategory == SettingsCategory.MEMORIES) {
+                            item(key = "sec_memories") {
+                                if (isSearchView) SectionHeader(memoriesSectionTitle)
+                                SettingsToggle(
+                                    title = memoriesNotifTitle,
+                                    subtitle = memoriesNotifDesc,
+                                    checked = settings.memoriesNotificationEnabled,
+                                    onCheckedChange = { enabled ->
+                                        preferences.setMemoriesNotificationEnabled(enabled)
+                                        io.github.agaruppa.minisphoto.MemoriesNotifications.schedule(
+                                            context = context,
+                                            enabled = enabled,
+                                            hour = settings.memoriesNotificationHour,
+                                            minute = settings.memoriesNotificationMinute,
+                                        )
+                                    },
                                 )
-                            }
-                        }
-                    }
-                        }
-                    }
-                }
-                if (showPreferredEditor) {
-                    add {
-                        val externalEditorName = savedExternalEditorName
-                        val videoEditorName = savedVideoEditorName
-                        val currentDefaultLabel = when (settings.preferredEditor) {
-                            PreferredEditor.ALWAYS_ASK -> editorAsk
-                            PreferredEditor.BUILT_IN -> editorBuiltin
-                            PreferredEditor.EXTERNAL -> externalEditorName ?: editorExternal
-                        }
-                        val hasCustomDefault = settings.preferredEditor != PreferredEditor.ALWAYS_ASK ||
-                            settings.preferredEditorComponent.isNotBlank()
-
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        prefEditorTitle,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                    Text(
-                                        stringResource(R.string.settings_editor_current_default, currentDefaultLabel),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (hasCustomDefault) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = if (hasCustomDefault) FontWeight.SemiBold else FontWeight.Normal,
-                                    )
-                                }
-                                if (hasCustomDefault) {
-                                    TextButton(onClick = { preferences.resetPreferredEditor() }) {
-                                        Text(stringResource(R.string.settings_editor_reset))
-                                    }
-                                }
-                            }
-                            Text(
-                                prefEditorDesc,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                MinisFilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = settings.preferredEditor == PreferredEditor.ALWAYS_ASK,
-                                    onClick = { preferences.resetPreferredEditor() },
-                                    label = { Text(editorAsk, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-                                )
-                                MinisFilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = settings.preferredEditor == PreferredEditor.BUILT_IN,
-                                    onClick = { preferences.setPreferredEditor(PreferredEditor.BUILT_IN) },
-                                    label = { Text(editorBuiltin, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-                                )
-                            }
-                            if (settings.preferredVideoEditorComponent.isNotBlank()) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                AnimatedVisibility(
+                                    visible = settings.memoriesNotificationEnabled,
+                                    enter = fadeIn() + expandVertically(),
+                                    exit = fadeOut() + shrinkVertically(),
                                 ) {
+                                    val formattedTime = remember(settings.memoriesNotificationHour, settings.memoriesNotificationMinute) {
+                                        val cal = java.util.Calendar.getInstance().apply {
+                                            set(java.util.Calendar.HOUR_OF_DAY, settings.memoriesNotificationHour)
+                                            set(java.util.Calendar.MINUTE, settings.memoriesNotificationMinute)
+                                        }
+                                        java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(cal.time)
+                                    }
+                                    SettingsAction(
+                                        title = memoriesTimeTitle,
+                                        value = formattedTime,
+                                        subtitle = memoriesTimeDesc,
+                                        accentValue = true,
+                                        onClick = { showTimePickerDialog = true },
+                                    )
+                                }
+                            }
+                        }
+
+                        // Navigation & Behavior
+                        if ((isSearchView && hasAnyNavBehavior) || selectedCategory == SettingsCategory.NAVIGATION_BEHAVIOR) {
+                            item(key = "sec_nav_behavior") {
+                                if (isSearchView) SectionHeader(behaviorSectionTitle)
+                                if (showNavTabs) {
+                                    SectionHeader(navTabsTitle)
                                     Text(
-                                        text = stringResource(
-                                            R.string.settings_video_editor_default,
-                                            videoEditorName ?: editorExternal,
-                                        ),
+                                        text = navTabsDesc,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.padding(bottom = 4.dp),
                                     )
-                                    TextButton(onClick = { preferences.resetPreferredVideoEditor() }) {
-                                        Text(stringResource(R.string.settings_editor_reset))
+                                    SettingsToggle(tabMediaStr, checked = settings.showMediaTab) { next ->
+                                        preferences.setShowMediaTab(next)
+                                        if (!next && settings.startupTab == StartupTab.MEDIA) {
+                                            val fallback = when {
+                                                settings.showAlbumsTab -> StartupTab.ALBUMS
+                                                settings.showFavoritesTab -> StartupTab.FAVORITES
+                                                settings.showLibraryTab -> StartupTab.LIBRARY
+                                                else -> StartupTab.MEDIA
+                                            }
+                                            preferences.setStartupTab(fallback)
+                                        }
+                                    }
+                                    SettingsToggle(tabAlbumsStr, checked = settings.showAlbumsTab) { next ->
+                                        preferences.setShowAlbumsTab(next)
+                                        if (!next && settings.startupTab == StartupTab.ALBUMS) {
+                                            val fallback = when {
+                                                settings.showMediaTab -> StartupTab.MEDIA
+                                                settings.showFavoritesTab -> StartupTab.FAVORITES
+                                                settings.showLibraryTab -> StartupTab.LIBRARY
+                                                else -> StartupTab.MEDIA
+                                            }
+                                            preferences.setStartupTab(fallback)
+                                        }
+                                    }
+                                    SettingsToggle(tabFavoritesStr, checked = settings.showFavoritesTab) { next ->
+                                        preferences.setShowFavoritesTab(next)
+                                        if (!next && settings.startupTab == StartupTab.FAVORITES) {
+                                            val fallback = when {
+                                                settings.showMediaTab -> StartupTab.MEDIA
+                                                settings.showAlbumsTab -> StartupTab.ALBUMS
+                                                settings.showLibraryTab -> StartupTab.LIBRARY
+                                                else -> StartupTab.MEDIA
+                                            }
+                                            preferences.setStartupTab(fallback)
+                                        }
+                                    }
+                                    SettingsToggle(tabLibraryStr, checked = settings.showLibraryTab) { next ->
+                                        preferences.setShowLibraryTab(next)
+                                        if (!next && settings.startupTab == StartupTab.LIBRARY) {
+                                            val fallback = when {
+                                                settings.showMediaTab -> StartupTab.MEDIA
+                                                settings.showAlbumsTab -> StartupTab.ALBUMS
+                                                settings.showFavoritesTab -> StartupTab.FAVORITES
+                                                settings.showVaultTab -> StartupTab.VAULT
+                                                else -> StartupTab.MEDIA
+                                            }
+                                            preferences.setStartupTab(fallback)
+                                        }
+                                    }
+                                    SettingsToggle(tabVaultStr, checked = settings.showVaultTab) { next ->
+                                        preferences.setShowVaultTab(next)
+                                    }
+                                }
+                                if (showStartupTab) {
+                                    val startupLabel = when (settings.startupTab) {
+                                        StartupTab.MEDIA -> tabMediaStr
+                                        StartupTab.ALBUMS -> tabAlbumsStr
+                                        StartupTab.FAVORITES -> tabFavoritesStr
+                                        StartupTab.LIBRARY -> tabLibraryStr
+                                        StartupTab.VAULT -> tabVaultStr
+                                    }
+                                    SettingsAction(
+                                        title = startupTabTitle,
+                                        value = startupLabel,
+                                        onClick = { activePicker = SettingsPickerSheet.STARTUP_TAB },
+                                    )
+                                }
+                                if (showNavBarStyle) {
+                                    SettingsAction(
+                                        title = navBarStyleTitle,
+                                        value = if (settings.navBarStyle == NavBarStyle.DOCKED) navBarDockedStr else navBarFloatingStr,
+                                        onClick = { activePicker = SettingsPickerSheet.NAV_BAR_STYLE },
+                                    )
+                                }
+                                if (showNavLabelMode) {
+                                    val navLabelStr = when (settings.navLabelMode) {
+                                        NavLabelMode.ALWAYS -> navLabelAlwaysStr
+                                        NavLabelMode.SELECTED_ONLY -> navLabelSelectedStr
+                                        NavLabelMode.HIDDEN -> navLabelHiddenStr
+                                    }
+                                    SettingsAction(
+                                        title = navLabelModeTitle,
+                                        value = navLabelStr,
+                                        onClick = { activePicker = SettingsPickerSheet.NAV_LABEL_MODE },
+                                    )
+                                }
+                                if (showTiltNavIcons) {
+                                    SettingsToggle(tiltNavIconsTitle, tiltNavIconsDesc, settings.tiltNavIcons) { preferences.setTiltNavIcons(it) }
+                                }
+                                if (showSelectionPillSetting) {
+                                    SettingsToggle(floatingSelectionTitle, floatingSelectionDesc, settings.useFloatingSelectionToolbar) {
+                                        preferences.setUseFloatingSelectionToolbar(it)
+                                    }
+                                    AnimatedVisibility(
+                                        visible = settings.useFloatingSelectionToolbar,
+                                        enter = fadeIn() + expandVertically(),
+                                        exit = fadeOut() + shrinkVertically(),
+                                    ) {
+                                        SettingsAction(
+                                            title = selectionPillTitle,
+                                            value = "${settings.selectionPillActions.size}/${ALL_SELECTION_PILL_ACTIONS.size}",
+                                            subtitle = selectionPillDesc,
+                                            onClick = { showSelectionPillCustomizer = true },
+                                        )
+                                    }
+                                }
+                                if (showAlbumFilters) {
+                                    SettingsToggle(albumFiltersTitle, albumFiltersDesc, settings.showAlbumFilterChips) {
+                                        preferences.setShowAlbumFilterChips(it)
+                                    }
+                                }
+                                if (showGlobalAlbumSearch) {
+                                    SettingsToggle(globalAlbumSearchTitle, globalAlbumSearchDesc, settings.globalAlbumSearch) {
+                                        preferences.setGlobalAlbumSearch(it)
+                                    }
+                                }
+                                if (showHiddenItemsToggle) {
+                                    SettingsToggle(showHiddenItemsTitle, showHiddenItemsDesc, settings.showHiddenItems, onCheckedChange = onToggleShowHiddenItems)
+                                }
+                                if (showPreferredEditor) {
+                                    val currentDefaultLabel = when (settings.preferredEditor) {
+                                        PreferredEditor.ALWAYS_ASK -> editorAsk
+                                        PreferredEditor.BUILT_IN -> editorBuiltin
+                                        PreferredEditor.EXTERNAL -> savedExternalEditorName ?: editorExternal
+                                    }
+                                    SettingsAction(
+                                        title = prefEditorTitle,
+                                        value = currentDefaultLabel,
+                                        subtitle = prefEditorDesc,
+                                        onClick = { activePicker = SettingsPickerSheet.PREFERRED_EDITOR },
+                                    )
+                                    if (settings.preferredVideoEditorComponent.isNotBlank()) {
+                                        SettingsAction(
+                                            title = stringResource(
+                                                R.string.settings_video_editor_default,
+                                                savedVideoEditorName ?: editorExternal,
+                                            ),
+                                            value = editorResetLabel,
+                                            accentValue = true,
+                                            onClick = { preferences.resetPreferredVideoEditor() },
+                                        )
+                                    }
+                                }
+                                if (showOverwrite) {
+                                    SettingsToggle(overwriteTitle, overwriteDesc, settings.editorOverwriteOriginal) {
+                                        preferences.setEditorOverwriteOriginal(it)
                                     }
                                 }
                             }
                         }
-                    }
-                }
-                if (showOverwrite) {
-                    add {
-                        SettingsSwitchRow(
-                            title = overwriteTitle,
-                            subtitle = overwriteDesc,
-                            checked = settings.editorOverwriteOriginal,
-                            onCheckedChange = { preferences.setEditorOverwriteOriginal(it) }
-                        )
-                    }
-                }
-            }
-            SettingsSectionCard(behaviorBlocks)
-        }
-        }
 
-        // Section 5B: Privacy & Security
-        if ((isSearchView && hasAnyPrivacySecurity) || selectedCategory == SettingsCategory.PRIVACY_SECURITY) {
-        if (isSearchView) {
-            item {
-                SettingsSectionHeader(Icons.Outlined.Security, privacySectionTitle)
-            }
-        }
-
-        item {
-            SettingsPrivacySecurityCard(
-                settings = settings,
-                preferences = preferences,
-                matches = privacyMatches,
-                onOpenSetPin = { showSetPinDialog = true },
-                onOpenDisablePin = { showDisablePinDialog = true },
-                onOpenChangePin = { showChangePinDialog = true },
-                onOpenSecureSharing = { showSecureSharingDialog = true },
-            )
-        }
-        }
-
-        // Section 6: Cache & Reset
-        if ((isSearchView && hasAnyStorage) || selectedCategory == SettingsCategory.STORAGE) {
-        if (isSearchView) {
-            item {
-                SettingsSectionHeader(Icons.Outlined.CleaningServices, storageSectionTitle)
-            }
-        }
-
-        if (showBackupRestore) {
-            item {
-                BackupAndRestoreCard(
-                    settings = settings,
-                    preferences = preferences,
-                    controller = backupController,
-                )
-            }
-        }
-
-        if (showVaultBackup) {
-            item {
-                EncryptedVaultBackupCard(
-                    settings = settings,
-                    controller = backupController,
-                )
-            }
-        }
-
-        if (showRescanMedia || showExcludedFoldersBtn || showClearCache || showResetAll) {
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (showRescanMedia) {
-                        OutlinedButton(
-                            onClick = onRescanMedia,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(rescanMediaLabel)
+                        // Privacy & Security
+                        if ((isSearchView && hasAnyPrivacySecurity) || selectedCategory == SettingsCategory.PRIVACY_SECURITY) {
+                            item(key = "sec_privacy") {
+                                if (isSearchView) SectionHeader(privacySectionTitle)
+                                SettingsPrivacySecurityContent(
+                                    settings = settings,
+                                    preferences = preferences,
+                                    matches = privacyMatches,
+                                    hasStorageAccess = hasStorageAccess,
+                                    hasAllFiles = hasAllFiles,
+                                    hasManageMedia = hasManageMedia,
+                                    onOpenSetPin = { showSetPinDialog = true },
+                                    onOpenDisablePin = { showDisablePinDialog = true },
+                                    onOpenChangePin = { showChangePinDialog = true },
+                                    onOpenDeleteMode = { activePicker = SettingsPickerSheet.DELETE_MODE },
+                                    onOpenSecureSharing = { activePicker = SettingsPickerSheet.SECURE_SHARING },
+                                )
+                            }
                         }
-                    }
 
-                    if (showExcludedFoldersBtn) {
-                        OutlinedButton(
-                            onClick = { showExcludedFoldersDialog = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Outlined.FolderOff, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(excludedFoldersLabel)
+                        // Storage, Backup & Reset
+                        if ((isSearchView && hasAnyStorage) || selectedCategory == SettingsCategory.STORAGE) {
+                            item(key = "sec_storage") {
+                                if (isSearchView) SectionHeader(storageSectionTitle)
+                                if (showBackupRestore) {
+                                    BackupAndRestoreCard(
+                                        settings = settings,
+                                        preferences = preferences,
+                                        controller = backupController,
+                                    )
+                                }
+                                if (showVaultBackup) {
+                                    EncryptedVaultBackupCard(
+                                        settings = settings,
+                                        controller = backupController,
+                                    )
+                                }
+                                if (showRescanMedia || showExcludedFoldersBtn || showClearCache || showResetAll) {
+                                    SectionHeader(storageSectionTitle)
+                                    if (showRescanMedia) {
+                                        SettingsAction(title = rescanMediaLabel, onClick = onRescanMedia)
+                                    }
+                                    if (showExcludedFoldersBtn) {
+                                        SettingsAction(title = excludedFoldersLabel, onClick = { showExcludedFoldersDialog = true })
+                                    }
+                                    if (showClearCache) {
+                                        SettingsAction(title = clearCacheLabel, onClick = ::clearCache)
+                                    }
+                                    if (showResetAll) {
+                                        SettingsAction(
+                                            title = resetAllLabel,
+                                            destructive = true,
+                                            onClick = { showResetDialog = true },
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
 
-                    if (showClearCache) {
-                        OutlinedButton(
-                            onClick = ::clearCache,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Outlined.CleaningServices, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(clearCacheLabel)
-                        }
-                    }
-
-                    if (showResetAll) {
-                        OutlinedButton(
-                            onClick = { showResetDialog = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Outlined.RestartAlt, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(resetAllLabel)
+                        if (isSearchView && showAboutSection) {
+                            item(key = "search_about") {
+                                SectionHeader(aboutTitle)
+                                SettingsAction(
+                                    title = aboutTitle,
+                                    value = aboutSubtitle,
+                                    onClick = onOpenAbout,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-        }
-        }
+    }
 
-        // Section 7: About Minis Photo
-        if (isSearchView && showAboutSection) {
-        item {
-            SettingsSectionHeader(Icons.Outlined.Info, aboutTitle)
-        }
-
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                onClick = onOpenAbout,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            aboutTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            aboutSubtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+    // Bottom sheet pickers (Minis App Suite standard)
+    when (activePicker) {
+        SettingsPickerSheet.THEME_MODE -> {
+            MinisPickerBottomSheet(title = themeModeTitle, onDismiss = { activePicker = null }) {
+                ThemeMode.entries.forEach { mode ->
+                    val label = when (mode) {
+                        ThemeMode.SYSTEM -> themeSystemStr
+                        ThemeMode.LIGHT -> themeLightStr
+                        ThemeMode.DARK -> themeDarkStr
                     }
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
+                    PickerOptionRow(
+                        label = label,
+                        selected = settings.themeMode == mode,
+                        onClick = {
+                            preferences.setThemeMode(mode)
+                            activePicker = null
+                        },
                     )
                 }
             }
         }
+        SettingsPickerSheet.GRID_LAYOUT -> {
+            MinisPickerBottomSheet(title = gridLayoutTitle, onDismiss = { activePicker = null }) {
+                PickerOptionRow(
+                    label = gridLayoutMosaic,
+                    selected = settings.photoGridLayout == PhotoGridLayout.MOSAIC,
+                    onClick = {
+                        preferences.setPhotoGridLayout(PhotoGridLayout.MOSAIC)
+                        activePicker = null
+                    },
+                )
+                PickerOptionRow(
+                    label = gridLayoutSquare,
+                    selected = settings.photoGridLayout == PhotoGridLayout.GRID,
+                    onClick = {
+                        preferences.setPhotoGridLayout(PhotoGridLayout.GRID)
+                        activePicker = null
+                    },
+                )
+            }
         }
+        SettingsPickerSheet.CORNER_STYLE -> {
+            MinisPickerBottomSheet(title = cornerStyleTitle, onDismiss = { activePicker = null }) {
+                listOf(
+                    CornerStyle.SHARP to cornerSharp,
+                    CornerStyle.CLASSIC to cornerSubtle,
+                    CornerStyle.ROUNDED to cornerRounded,
+                    CornerStyle.SQUIRCLE to cornerPill,
+                ).forEach { (style, label) ->
+                    PickerOptionRow(
+                        label = label,
+                        selected = settings.cornerStyle == style,
+                        onClick = {
+                            preferences.setCornerStyle(style)
+                            activePicker = null
+                        },
+                    )
                 }
             }
         }
+        SettingsPickerSheet.GRID_SPACING -> {
+            MinisPickerBottomSheet(title = gridSpacingTitle, onDismiss = { activePicker = null }) {
+                GridSpacing.entries.forEach { spacing ->
+                    val label = when (spacing) {
+                        GridSpacing.COMPACT -> spacingCompact
+                        GridSpacing.STANDARD -> spacingStandard
+                        GridSpacing.RELAXED -> spacingRelaxed
+                    }
+                    PickerOptionRow(
+                        label = label,
+                        selected = settings.gridSpacing == spacing,
+                        onClick = {
+                            preferences.setGridSpacing(spacing)
+                            activePicker = null
+                        },
+                    )
+                }
+            }
+        }
+        SettingsPickerSheet.TIMELINE_DATE_SOURCE -> {
+            MinisPickerBottomSheet(title = timelineDateSourceTitle, onDismiss = { activePicker = null }) {
+                TimelineDateSource.entries.forEach { source ->
+                    PickerOptionRow(
+                        label = stringResource(source.getTitleRes()),
+                        description = stringResource(source.getDescriptionRes()),
+                        selected = settings.timelineDateSource == source,
+                        onClick = {
+                            preferences.setTimelineDateSource(source)
+                            activePicker = null
+                        },
+                    )
+                }
+            }
+        }
+        SettingsPickerSheet.DOUBLE_TAP_ZOOM -> {
+            MinisPickerBottomSheet(title = zoomScaleTitle, onDismiss = { activePicker = null }) {
+                listOf(2.0f to "2.0×", 2.5f to "2.5×", 3.0f to "3.0×", 4.0f to "4.0×", -1.0f to "1:1").forEach { (zoom, label) ->
+                    PickerOptionRow(
+                        label = label,
+                        selected = settings.doubleTapZoomLevel == zoom,
+                        onClick = {
+                            preferences.setDoubleTapZoomLevel(zoom)
+                            activePicker = null
+                        },
+                    )
+                }
+            }
+        }
+        SettingsPickerSheet.NAV_BAR_STYLE -> {
+            MinisPickerBottomSheet(title = navBarStyleTitle, onDismiss = { activePicker = null }) {
+                PickerOptionRow(
+                    label = navBarDockedStr,
+                    selected = settings.navBarStyle == NavBarStyle.DOCKED,
+                    onClick = {
+                        preferences.setNavBarStyle(NavBarStyle.DOCKED)
+                        activePicker = null
+                    },
+                )
+                PickerOptionRow(
+                    label = navBarFloatingStr,
+                    selected = settings.navBarStyle == NavBarStyle.FLOATING,
+                    onClick = {
+                        preferences.setNavBarStyle(NavBarStyle.FLOATING)
+                        activePicker = null
+                    },
+                )
+            }
+        }
+        SettingsPickerSheet.NAV_LABEL_MODE -> {
+            MinisPickerBottomSheet(title = navLabelModeTitle, onDismiss = { activePicker = null }) {
+                listOf(
+                    NavLabelMode.ALWAYS to navLabelAlwaysStr,
+                    NavLabelMode.SELECTED_ONLY to navLabelSelectedStr,
+                    NavLabelMode.HIDDEN to navLabelHiddenStr,
+                ).forEach { (mode, label) ->
+                    PickerOptionRow(
+                        label = label,
+                        selected = settings.navLabelMode == mode,
+                        onClick = {
+                            preferences.setNavLabelMode(mode)
+                            activePicker = null
+                        },
+                    )
+                }
+            }
+        }
+        SettingsPickerSheet.STARTUP_TAB -> {
+            MinisPickerBottomSheet(title = startupTabTitle, onDismiss = { activePicker = null }) {
+                listOf(
+                    Triple(StartupTab.MEDIA, tabMediaStr, settings.showMediaTab),
+                    Triple(StartupTab.ALBUMS, tabAlbumsStr, settings.showAlbumsTab),
+                    Triple(StartupTab.FAVORITES, tabFavoritesStr, settings.showFavoritesTab),
+                    Triple(StartupTab.LIBRARY, tabLibraryStr, settings.showLibraryTab),
+                    Triple(StartupTab.VAULT, tabVaultStr, settings.showVaultTab),
+                ).forEach { (tab, label, enabled) ->
+                    PickerOptionRow(
+                        label = label,
+                        selected = settings.startupTab == tab,
+                        enabled = enabled,
+                        onClick = {
+                            preferences.setStartupTab(tab)
+                            activePicker = null
+                        },
+                    )
+                }
+            }
+        }
+        SettingsPickerSheet.PREFERRED_EDITOR -> {
+            MinisPickerBottomSheet(title = prefEditorTitle, subtitle = prefEditorDesc, onDismiss = { activePicker = null }) {
+                PickerOptionRow(
+                    label = editorAsk,
+                    selected = settings.preferredEditor == PreferredEditor.ALWAYS_ASK,
+                    onClick = {
+                        preferences.resetPreferredEditor()
+                        activePicker = null
+                    },
+                )
+                PickerOptionRow(
+                    label = editorBuiltin,
+                    selected = settings.preferredEditor == PreferredEditor.BUILT_IN,
+                    onClick = {
+                        preferences.setPreferredEditor(PreferredEditor.BUILT_IN)
+                        activePicker = null
+                    },
+                )
+            }
+        }
+        SettingsPickerSheet.DELETE_MODE -> {
+            MinisPickerBottomSheet(
+                title = stringResource(R.string.settings_delete_mode_title),
+                subtitle = stringResource(R.string.settings_delete_mode_desc),
+                onDismiss = { activePicker = null },
+            ) {
+                listOf(
+                    DeleteMode.TRASH to R.string.settings_delete_mode_trash,
+                    DeleteMode.PERMANENT to R.string.settings_delete_mode_permanent,
+                    DeleteMode.ALWAYS_ASK to R.string.settings_delete_mode_always_ask,
+                ).forEach { (mode, labelRes) ->
+                    PickerOptionRow(
+                        label = stringResource(labelRes),
+                        selected = settings.deleteMode == mode,
+                        onClick = {
+                            preferences.setDeleteMode(mode)
+                            activePicker = null
+                        },
+                    )
+                }
+            }
+        }
+        SettingsPickerSheet.SECURE_SHARING -> {
+            MinisPickerBottomSheet(
+                title = stringResource(R.string.settings_secure_sharing_title),
+                subtitle = stringResource(R.string.settings_secure_sharing_desc),
+                onDismiss = { activePicker = null },
+            ) {
+                SecureSharingMode.entries.forEach { mode ->
+                    PickerOptionRow(
+                        label = stringResource(mode.getTitleRes()),
+                        description = stringResource(mode.getDescriptionRes()),
+                        selected = settings.secureSharingMode == mode,
+                        onClick = {
+                            preferences.setSecureSharingMode(mode)
+                            activePicker = null
+                        },
+                    )
+                }
+            }
+        }
+        null -> Unit
     }
 
     if (showSelectionPillCustomizer) {
         SelectionPillCustomizerSheet(
             selectedActions = settings.selectionPillActions,
             onSave = { preferences.setSelectionPillActions(it) },
-            onDismiss = { showSelectionPillCustomizer = false }
+            onDismiss = { showSelectionPillCustomizer = false },
         )
     }
 
@@ -2479,7 +1576,7 @@ fun SettingsScreen(
         ViewerBottomBarCustomizerSheet(
             selectedActions = settings.viewerBottomActions,
             onSave = { preferences.setViewerBottomActions(it) },
-            onDismiss = { showViewerBarCustomizer = false }
+            onDismiss = { showViewerBarCustomizer = false },
         )
     }
 
@@ -2490,7 +1587,7 @@ fun SettingsScreen(
                 preferences.setPin(pin)
                 showSetPinDialog = false
                 Toast.makeText(context, context.getString(R.string.toast_pin_enabled), Toast.LENGTH_SHORT).show()
-            }
+            },
         )
     }
 
@@ -2505,7 +1602,7 @@ fun SettingsScreen(
                 preferences.setPin(pin)
                 showChangePinDialog = false
                 Toast.makeText(context, context.getString(R.string.toast_pin_changed), Toast.LENGTH_SHORT).show()
-            }
+            },
         )
     }
 
@@ -2520,7 +1617,7 @@ fun SettingsScreen(
                 preferences.removePin()
                 showDisablePinDialog = false
                 Toast.makeText(context, context.getString(R.string.toast_pin_disabled), Toast.LENGTH_SHORT).show()
-            }
+            },
         )
     }
 
@@ -2541,14 +1638,14 @@ fun SettingsScreen(
                         if (previousLanguage.isNotEmpty()) {
                             setAppLanguage(context, "")
                         }
-                    }
+                    },
                 ) {
                     Text(stringResource(R.string.settings_reset_confirm))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showResetDialog = false }) { Text(stringResource(R.string.action_cancel)) }
-            }
+            },
         )
     }
 
@@ -2559,7 +1656,7 @@ fun SettingsScreen(
             onLanguageSelected = { code ->
                 preferences.setLanguage(code)
                 setAppLanguage(context, code)
-            }
+            },
         )
     }
 
@@ -2570,12 +1667,8 @@ fun SettingsScreen(
             showDayOfWeek = settings.showDayOfWeek,
             abbreviateDayOfWeek = settings.abbreviateDayOfWeek,
             onDismiss = { showDateFormatDialog = false },
-            onFormatSelected = { format ->
-                preferences.setTimelineDateFormat(format)
-            },
-            onCustomPatternChange = { pattern ->
-                preferences.setCustomTimelineDateFormat(pattern)
-            }
+            onFormatSelected = { format -> preferences.setTimelineDateFormat(format) },
+            onCustomPatternChange = { pattern -> preferences.setCustomTimelineDateFormat(pattern) },
         )
     }
 
@@ -2585,15 +1678,9 @@ fun SettingsScreen(
             showPageCount = settings.showViewerPageCount,
             showTime = settings.showViewerTime,
             onDismiss = { showViewerHeaderDialog = false },
-            onStyleSelected = { style ->
-                preferences.setViewerHeaderStyle(style)
-            },
-            onShowPageCountChange = { show ->
-                preferences.setShowViewerPageCount(show)
-            },
-            onShowTimeChange = { show ->
-                preferences.setShowViewerTime(show)
-            }
+            onStyleSelected = { style -> preferences.setViewerHeaderStyle(style) },
+            onShowPageCountChange = { show -> preferences.setShowViewerPageCount(show) },
+            onShowTimeChange = { show -> preferences.setShowViewerTime(show) },
         )
     }
 
@@ -2602,7 +1689,7 @@ fun SettingsScreen(
         val timePickerState = rememberTimePickerState(
             initialHour = settings.memoriesNotificationHour,
             initialMinute = settings.memoriesNotificationMinute,
-            is24Hour = is24Hour
+            is24Hour = is24Hour,
         )
         AlertDialog(
             onDismissRequest = { showTimePickerDialog = false },
@@ -2613,7 +1700,7 @@ fun SettingsScreen(
                         context = context,
                         enabled = settings.memoriesNotificationEnabled,
                         hour = timePickerState.hour,
-                        minute = timePickerState.minute
+                        minute = timePickerState.minute,
                     )
                     showTimePickerDialog = false
                 }) {
@@ -2621,106 +1708,14 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showTimePickerDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+                TextButton(onClick = { showTimePickerDialog = false }) { Text(stringResource(R.string.action_cancel)) }
             },
             title = { Text(stringResource(R.string.setting_memories_time)) },
             text = {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     TimePicker(state = timePickerState)
                 }
-            }
-        )
-    }
-
-    if (showSecureSharingDialog) {
-        AlertDialog(
-            onDismissRequest = { showSecureSharingDialog = false },
-            icon = {
-                Icon(
-                    Icons.Outlined.Security,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
-                )
             },
-            title = { Text(stringResource(R.string.settings_secure_sharing_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(R.string.settings_secure_sharing_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                    SecureSharingMode.values().forEach { mode ->
-                        val isSelected = settings.secureSharingMode == mode
-                        val modeIcon = when (mode) {
-                            SecureSharingMode.OFF -> Icons.Outlined.Share
-                            SecureSharingMode.STRIP_LOCATION -> Icons.Outlined.LocationOff
-                            SecureSharingMode.STRIP_ALL -> Icons.Outlined.Security
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
-                            border = BorderStroke(
-                                width = if (isSelected) 1.5.dp else 0.5.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    preferences.setSecureSharingMode(mode)
-                                    showSecureSharingDialog = false
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(
-                                    modeIcon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        stringResource(mode.getTitleRes()),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        stringResource(mode.getDescriptionRes()),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                RadioButton(
-                                    selected = isSelected,
-                                    onClick = {
-                                        preferences.setSecureSharingMode(mode)
-                                        showSecureSharingDialog = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSecureSharingDialog = false }) {
-                    Text(stringResource(R.string.action_done_editing))
-                }
-            }
         )
     }
 
@@ -2735,613 +1730,255 @@ fun SettingsScreen(
             onSetFolderFilterMode = onSetFolderFilterMode,
             onAddIncludedFolder = onAddIncludedFolder,
             onRemoveIncludedFolder = onRemoveIncludedFolder,
-            onDismissRequest = { showExcludedFoldersDialog = false }
-        )
-    }
-}
-
-private fun getPathFromTreeUri(uri: Uri): String? {
-    val authority = uri.authority.orEmpty()
-    val docId = try {
-        DocumentsContract.getTreeDocumentId(uri)
-    } catch (_: Exception) {
-        try {
-            DocumentsContract.getDocumentId(uri)
-        } catch (_: Exception) {
-            uri.lastPathSegment.orEmpty()
-        }
-    }
-    if (docId.isBlank()) return null
-    if (authority == "com.android.externalstorage.documents" || authority.endsWith(".documents")) {
-        val split = docId.split(":")
-        val type = split.getOrNull(0).orEmpty()
-        val relPath = if (split.size > 1) split[1].removePrefix("/") else ""
-        return if (type.equals("primary", ignoreCase = true)) {
-            if (relPath.isBlank()) "/storage/emulated/0" else "/storage/emulated/0/$relPath"
-        } else if (type.isNotBlank()) {
-            if (relPath.isBlank()) "/storage/$type" else "/storage/$type/$relPath"
-        } else {
-            relPath
-        }
-    }
-    if (docId.startsWith("raw:")) {
-        return docId.removePrefix("raw:")
-    }
-    if (docId.startsWith("/")) {
-        return docId
-    }
-    return null
-}
-
-@Composable
-private fun ViewerBottomBarSettingsRow(
-    selectedCount: Int,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    Icons.Outlined.Tune,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    stringResource(R.string.settings_viewer_bottom_bar_title),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            Text(
-                stringResource(R.string.settings_viewer_bottom_bar_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer
-        ) {
-            Text(
-                text = "$selectedCount/${io.github.agaruppa.minisphoto.data.ALL_VIEWER_BOTTOM_ACTIONS.size}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Icon(
-            Icons.AutoMirrored.Outlined.ArrowForwardIos,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp)
+            onDismissRequest = { showExcludedFoldersDialog = false },
         )
     }
 }
 
 @Composable
-fun ExcludedFoldersDialog(
-    excludedFolders: Set<String>,
-    includedFolders: Set<String> = emptySet(),
-    folderFilterMode: io.github.agaruppa.minisphoto.data.FolderFilterMode = io.github.agaruppa.minisphoto.data.FolderFilterMode.BLACKLIST,
-    availableAlbums: List<MediaAlbum> = emptyList(),
-    onRemoveExcludedFolder: (String) -> Unit,
-    onAddExcludedFolder: (String) -> Unit = {},
-    onSetFolderFilterMode: (io.github.agaruppa.minisphoto.data.FolderFilterMode) -> Unit = {},
-    onAddIncludedFolder: (String) -> Unit = {},
-    onRemoveIncludedFolder: (String) -> Unit = {},
-    onDismissRequest: () -> Unit,
+private fun LayoutSettingsContent(
+    settings: SettingsState,
+    preferences: SettingsPreferences,
+    showGridLayout: Boolean,
+    showAnimateGifs: Boolean,
+    showGroupRawJpeg: Boolean,
+    showFastScrollbarSetting: Boolean,
+    showCornerStyle: Boolean,
+    showGridSpacing: Boolean,
+    showPhotosTileSize: Boolean,
+    showAlbumsTileSize: Boolean,
+    onOpenGridLayout: () -> Unit,
+    onOpenCornerStyle: () -> Unit,
+    onOpenGridSpacing: () -> Unit,
 ) {
-    val context = LocalContext.current
-    var showChooserDialog by remember { mutableStateOf(false) }
-    var showAlbumPickerDialog by remember { mutableStateOf(false) }
-    val isWhitelist = folderFilterMode == io.github.agaruppa.minisphoto.data.FolderFilterMode.WHITELIST
-    val activeFolders = if (isWhitelist) includedFolders else excludedFolders
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
+    val density = LocalDensity.current
+    val photoSpacingDp = settings.gridSpacing.dp.toFloat()
+    val photoAvailableWidth = (screenWidthDp - 2 * photoSpacingDp).coerceAtLeast(100f)
+    val minPhotoDp = maxOf(36f, ((photoAvailableWidth + photoSpacingDp) / 6.8f - photoSpacingDp).coerceAtLeast(36f))
+    val maxPhotoDp = (photoAvailableWidth * 0.72f).coerceIn(160f, 320f)
+    val currentPhotoSize = settings.photoGridSize.coerceIn(minPhotoDp, maxPhotoDp)
+    val photoColumns = GridCalculations.calculatePhotoColumns(screenWidthDp, currentPhotoSize, photoSpacingDp, density)
 
-    val openDocumentTreeLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            val resolved = getPathFromTreeUri(uri)
-            if (resolved != null && resolved.isNotBlank()) {
-                val clean = resolved.trimEnd('/')
-                if (clean in activeFolders) {
-                    Toast.makeText(
-                        context,
-                        if (isWhitelist) R.string.dialog_folder_already_whitelisted else R.string.dialog_folder_already_excluded,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    if (isWhitelist) {
-                        onAddIncludedFolder(clean)
-                        Toast.makeText(context, R.string.toast_folder_whitelisted, Toast.LENGTH_SHORT).show()
-                    } else {
-                        onAddExcludedFolder(clean)
-                        Toast.makeText(context, R.string.toast_folder_excluded, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-        }
-    }
+    val albumSpacingDp = (settings.gridSpacing.dp + 8).toFloat()
+    val albumAvailableWidth = (screenWidthDp - 24f).coerceAtLeast(100f)
+    val minAlbumDp = maxOf(48f, ((albumAvailableWidth + albumSpacingDp) / 4.8f - albumSpacingDp).coerceAtLeast(48f))
+    val maxAlbumDp = (albumAvailableWidth * 0.85f).coerceIn(200f, 420f)
+    val currentAlbumSize = settings.albumGridSize.coerceIn(minAlbumDp, maxAlbumDp)
+    val albumColumns = GridCalculations.calculateAlbumColumns(screenWidthDp, currentAlbumSize, settings.gridSpacing.dp.toFloat(), density)
 
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        title = { Text(stringResource(R.string.folder_filter_title)) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Явные цвета: штатный selected-контейнер M3 (secondaryContainer) в палитре
-                    // Minis совпадает с фоном диалога, и выбранный чип был не виден.
-                    MinisFilterChip(
-                        modifier = Modifier.weight(1f),
-                        selected = !isWhitelist,
-                        onClick = { onSetFolderFilterMode(io.github.agaruppa.minisphoto.data.FolderFilterMode.BLACKLIST) },
-                        colors = io.github.agaruppa.minisphoto.ui.theme.minisFilterChipColors(),
-                        label = {
-                            Text(
-                                stringResource(R.string.folder_filter_mode_blacklist),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    )
-                    MinisFilterChip(
-                        modifier = Modifier.weight(1f),
-                        selected = isWhitelist,
-                        onClick = { onSetFolderFilterMode(io.github.agaruppa.minisphoto.data.FolderFilterMode.WHITELIST) },
-                        colors = io.github.agaruppa.minisphoto.ui.theme.minisFilterChipColors(),
-                        label = {
-                            Text(
-                                stringResource(R.string.folder_filter_mode_whitelist),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    )
-                }
-                Text(
-                    text = stringResource(
-                        if (isWhitelist) R.string.folder_filter_whitelist_hint
-                        else R.string.folder_filter_blacklist_hint
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                if (activeFolders.isEmpty()) {
-                    Text(
-                        stringResource(
-                            if (isWhitelist) R.string.no_whitelisted_folders
-                            else R.string.no_excluded_folders
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)
-                    ) {
-                        items(activeFolders.sorted()) { folderPath ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(folderPath.substringAfterLast('/'), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                    Text(folderPath, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                IconButton(onClick = {
-                                    if (isWhitelist) {
-                                        onRemoveIncludedFolder(folderPath)
-                                        Toast.makeText(context, R.string.toast_folder_unwhitelisted, Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        onRemoveExcludedFolder(folderPath)
-                                        Toast.makeText(context, R.string.toast_folder_unexcluded, Toast.LENGTH_SHORT).show()
-                                    }
-                                }) {
-                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { showChooserDialog = true }) {
-                Icon(Icons.Outlined.Add, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(if (isWhitelist) R.string.action_add_whitelisted_folder else R.string.action_add_excluded_folder))
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(stringResource(R.string.action_done_editing))
-            }
-        }
+    val colorScheme = MaterialTheme.colorScheme
+    val sampleTiles = listOf(
+        Triple(listOf(colorScheme.primaryContainer, colorScheme.primary.copy(alpha = 0.35f)), colorScheme.onPrimaryContainer, Icons.Outlined.PhotoCamera),
+        Triple(listOf(colorScheme.secondaryContainer, colorScheme.secondary.copy(alpha = 0.3f)), colorScheme.onSecondaryContainer, Icons.Outlined.Landscape),
+        Triple(listOf(colorScheme.tertiaryContainer, colorScheme.tertiary.copy(alpha = 0.35f)), colorScheme.onTertiaryContainer, Icons.Outlined.Videocam),
+        Triple(listOf(colorScheme.surfaceVariant, colorScheme.surfaceVariant.copy(alpha = 0.6f)), colorScheme.onSurfaceVariant, Icons.Outlined.AutoAwesome),
+        Triple(listOf(colorScheme.inversePrimary.copy(alpha = 0.45f), colorScheme.primaryContainer), colorScheme.primary, Icons.Outlined.WbSunny),
+        Triple(listOf(colorScheme.secondary.copy(alpha = 0.25f), colorScheme.tertiaryContainer), colorScheme.onSecondaryContainer, Icons.Outlined.Folder),
+        Triple(listOf(colorScheme.tertiary.copy(alpha = 0.25f), colorScheme.primaryContainer), colorScheme.onTertiaryContainer, Icons.Outlined.Image),
+        Triple(listOf(colorScheme.primary.copy(alpha = 0.2f), colorScheme.secondaryContainer), colorScheme.onPrimaryContainer, Icons.Outlined.PhotoAlbum),
     )
 
-    if (showChooserDialog) {
-        AlertDialog(
-            onDismissRequest = { showChooserDialog = false },
-            title = {
-                Text(
-                    stringResource(
-                        if (isWhitelist) R.string.dialog_add_whitelisted_folder_title
-                        else R.string.dialog_add_excluded_folder_title
-                    )
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                showChooserDialog = false
-                                showAlbumPickerDialog = true
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.PhotoAlbum,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    stringResource(
-                                        if (isWhitelist) R.string.whitelist_option_choose_album
-                                        else R.string.exclude_option_choose_album
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    stringResource(
-                                        if (isWhitelist) R.string.whitelist_option_choose_album_desc
-                                        else R.string.exclude_option_choose_album_desc
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                showChooserDialog = false
-                                runCatching {
-                                    openDocumentTreeLauncher.launch(null)
-                                }.onFailure {
-                                    Toast.makeText(
-                                        context,
-                                        R.string.toast_no_system_folder_picker,
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.FolderOpen,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    stringResource(R.string.exclude_option_system_picker),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    stringResource(
-                                        if (isWhitelist) R.string.whitelist_option_system_picker_desc
-                                        else R.string.exclude_option_system_picker_desc
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showChooserDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
+    if (showGridLayout) {
+        SettingsAction(
+            title = stringResource(R.string.settings_grid_layout_title),
+            value = stringResource(
+                if (settings.photoGridLayout == PhotoGridLayout.MOSAIC) R.string.settings_grid_layout_mosaic
+                else R.string.settings_grid_layout_square
+            ),
+            onClick = onOpenGridLayout,
         )
     }
-
-    if (showAlbumPickerDialog) {
-        AlertDialog(
-            onDismissRequest = { showAlbumPickerDialog = false },
-            title = {
-                Text(
-                    stringResource(
-                        if (isWhitelist) R.string.dialog_choose_album_to_whitelist_title
-                        else R.string.dialog_choose_album_to_exclude_title
-                    )
-                )
-            },
-            text = {
-                if (availableAlbums.isEmpty()) {
-                    Text(
-                        stringResource(R.string.no_albums_to_exclude),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)
-                    ) {
-                        items(availableAlbums, key = { it.id }) { album ->
-                            val folderPath = remember(album) {
-                                album.images.firstOrNull { it.path.isNotBlank() }?.let { File(it.path).parent }
-                                    ?: File(album.cover.path).parent
-                                    ?: ""
-                            }
-                            val isAlreadyInList = remember(folderPath, activeFolders) {
-                                folderPath.isNotBlank() && folderPath in activeFolders
-                            }
-
-                            Card(
-                                shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (isAlreadyInList)
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-                                    else
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                ),
+    if (showCornerStyle) {
+        SettingsAction(
+            title = stringResource(R.string.settings_corner_style),
+            value = stringResource(
+                when (settings.cornerStyle) {
+                    CornerStyle.SHARP -> R.string.settings_corner_sharp
+                    CornerStyle.CLASSIC -> R.string.settings_corner_subtle
+                    CornerStyle.ROUNDED -> R.string.settings_corner_rounded
+                    CornerStyle.SQUIRCLE -> R.string.settings_corner_pill
+                }
+            ),
+            onClick = onOpenCornerStyle,
+        )
+    }
+    if (showGridSpacing) {
+        SettingsAction(
+            title = stringResource(R.string.settings_grid_spacing),
+            value = stringResource(
+                when (settings.gridSpacing) {
+                    GridSpacing.COMPACT -> R.string.settings_spacing_compact
+                    GridSpacing.STANDARD -> R.string.settings_spacing_standard
+                    GridSpacing.RELAXED -> R.string.settings_spacing_relaxed
+                }
+            ),
+            onClick = onOpenGridSpacing,
+        )
+    }
+    if (showAnimateGifs) {
+        SettingsToggle(
+            title = stringResource(R.string.settings_animate_gif_thumbs_title),
+            subtitle = stringResource(R.string.settings_animate_gif_thumbs_desc),
+            checked = settings.animateGifThumbnails,
+            onCheckedChange = { preferences.setAnimateGifThumbnails(it) },
+        )
+    }
+    if (showGroupRawJpeg) {
+        SettingsToggle(
+            title = stringResource(R.string.settings_group_raw_jpeg_title),
+            subtitle = stringResource(R.string.settings_group_raw_jpeg_desc),
+            checked = settings.groupRawJpegPairs,
+            onCheckedChange = { preferences.setGroupRawJpegPairs(it) },
+        )
+    }
+    if (showFastScrollbarSetting) {
+        SettingsToggle(
+            title = stringResource(R.string.settings_fast_scrollbar_title),
+            subtitle = stringResource(R.string.settings_fast_scrollbar_desc),
+            checked = settings.showFastScrollbar,
+            onCheckedChange = { preferences.setShowFastScrollbar(it) },
+        )
+    }
+    if (showPhotosTileSize) {
+        SectionHeader(stringResource(R.string.settings_photos_tile_size))
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+                .animateContentSize()
+                .padding(vertical = 6.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            val spacing = settings.gridSpacing.dp.dp
+            val numRows = if (photoColumns <= 3) 1 else 2
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(spacing),
+            ) {
+                for (row in 0 until numRows) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                        for (col in 0 until photoColumns) {
+                            val idx = (row * photoColumns + col) % sampleTiles.size
+                            val (gradient, tint, icon) = sampleTiles[idx]
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = !isAlreadyInList) {
-                                        if (folderPath.isNotBlank()) {
-                                            val clean = folderPath.trimEnd('/')
-                                            if (isWhitelist) {
-                                                onAddIncludedFolder(clean)
-                                                Toast.makeText(context, R.string.toast_folder_whitelisted, Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                onAddExcludedFolder(clean)
-                                                Toast.makeText(context, R.string.toast_folder_excluded, Toast.LENGTH_SHORT).show()
-                                            }
-                                            showAlbumPickerDialog = false
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(settings.cornerStyle.dp.dp))
+                                    .background(Brush.linearGradient(gradient)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(icon, null, tint = tint.copy(alpha = 0.45f), modifier = Modifier.size(if (photoColumns >= 5) 12.dp else 18.dp))
+                                if (idx == 0 && settings.showVideoDurationBadge) {
+                                    Surface(
+                                        color = Color.Black.copy(alpha = 0.65f),
+                                        shape = RoundedCornerShape(3.dp),
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(2.dp),
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)) {
+                                            Icon(Icons.Outlined.PlayArrow, null, tint = Color.White, modifier = Modifier.size(8.dp))
+                                            Text("0:24", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Card(
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.size(52.dp)
-                                    ) {
-                                        MediaThumbnail(album.cover, Modifier.fillMaxSize())
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = album.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = if (isAlreadyInList) {
-                                                stringResource(
-                                                    if (isWhitelist) R.string.dialog_folder_already_whitelisted
-                                                    else R.string.dialog_folder_already_excluded
-                                                )
-                                            } else {
-                                                "${album.images.size} items • $folderPath"
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (isAlreadyInList)
-                                                MaterialTheme.colorScheme.primary
-                                            else
-                                                MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                                } else if (idx == 2) {
+                                    Icon(Icons.Filled.Favorite, null, tint = tint.copy(alpha = 0.9f), modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(10.dp))
                                 }
                             }
                         }
                     }
                 }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showAlbumPickerDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
-        )
-    }
-}
-
-@Composable
-private fun SettingsSectionCard(blocks: List<@Composable () -> Unit>) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            blocks.forEachIndexed { index, block ->
-                if (index > 0) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                }
-                block()
             }
         }
-    }
-}
-
-@Composable
-private fun SettingsSectionHeader(icon: ImageVector, title: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(2, 3, 4, 5, 6).forEach { targetCols ->
+                val isCurrentCol = photoColumns == targetCols
+                MinisFilterChip(
+                    modifier = Modifier.weight(1f),
+                    selected = isCurrentCol,
+                    onClick = {
+                        val idealDp = GridCalculations.idealPhotoCellSizeForColumns(targetCols, screenWidthDp, photoSpacingDp, density)
+                            .coerceIn(minPhotoDp, maxPhotoDp)
+                        preferences.setPhotoGridSize(idealDp)
+                    },
+                    label = { Text("$targetCols", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 12.sp) },
+                    shape = CircleShape,
+                )
+            }
+        }
+        SettingsSliderRow(
+            title = stringResource(R.string.settings_photos_tile_size),
+            valueText = "${currentPhotoSize.roundToInt()} dp · $photoColumns",
+            value = currentPhotoSize,
+            valueRange = minPhotoDp..maxPhotoDp,
+            onValueChange = { preferences.setPhotoGridSize(it) },
         )
     }
-}
-
-@Composable
-internal fun SettingsSwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-private data class SettingsHubEntry(
-    val icon: ImageVector,
-    val title: String,
-    val subtitle: String,
-    val accentSubtitle: Boolean = false,
-    val onClick: () -> Unit,
-)
-
-@Composable
-private fun SettingsHubGroupCard(entries: List<SettingsHubEntry>) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            entries.forEachIndexed { index, entry ->
-                if (index > 0) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                        modifier = Modifier.padding(start = 68.dp, end = 16.dp)
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = entry.onClick)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = entry.icon,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+    if (showAlbumsTileSize) {
+        SectionHeader(stringResource(R.string.settings_albums_tile_size))
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(92.dp)
+                .padding(vertical = 6.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val sampleAlbums = listOf(
+                    Triple(stringResource(R.string.album_sample_camera), listOf(colorScheme.primaryContainer, colorScheme.primary.copy(alpha = 0.35f)), colorScheme.onPrimaryContainer),
+                    Triple(stringResource(R.string.album_sample_screenshots), listOf(colorScheme.secondaryContainer, colorScheme.secondary.copy(alpha = 0.3f)), colorScheme.onSecondaryContainer),
+                    Triple(stringResource(R.string.album_sample_downloads), listOf(colorScheme.tertiaryContainer, colorScheme.tertiary.copy(alpha = 0.35f)), colorScheme.onTertiaryContainer),
+                    Triple(stringResource(R.string.album_sample_wallpapers), listOf(colorScheme.surfaceVariant, colorScheme.surfaceVariant.copy(alpha = 0.6f)), colorScheme.onSurfaceVariant),
+                )
+                for (i in 0 until minOf(albumColumns, sampleAlbums.size)) {
+                    val (albumName, albumGrad, albumTint) = sampleAlbums[i]
                     Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Text(
-                            text = entry.title,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = entry.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (entry.accentSubtitle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                                .clip(RoundedCornerShape(settings.cornerStyle.dp.dp))
+                                .background(Brush.linearGradient(albumGrad)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Outlined.Folder, null, tint = albumTint.copy(alpha = 0.5f), modifier = Modifier.size(16.dp))
+                        }
+                        Text(albumName, style = MaterialTheme.typography.labelSmall, fontSize = 8.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        modifier = Modifier.size(14.dp)
-                    )
                 }
             }
         }
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(1, 2, 3, 4).forEach { targetCols ->
+                val isCurrentCol = albumColumns == targetCols
+                MinisFilterChip(
+                    modifier = Modifier.weight(1f),
+                    selected = isCurrentCol,
+                    onClick = {
+                        val idealDp = GridCalculations.idealAlbumCellSizeForColumns(targetCols, screenWidthDp, settings.gridSpacing.dp.toFloat(), density)
+                            .coerceIn(minAlbumDp, maxAlbumDp)
+                        preferences.setAlbumGridSize(idealDp)
+                    },
+                    label = { Text("$targetCols", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 12.sp) },
+                    shape = CircleShape,
+                )
+            }
+        }
+        SettingsSliderRow(
+            title = stringResource(R.string.settings_albums_tile_size),
+            valueText = "${currentAlbumSize.roundToInt()} dp · $albumColumns",
+            value = currentAlbumSize,
+            valueRange = minAlbumDp..maxAlbumDp,
+            onValueChange = { preferences.setAlbumGridSize(it) },
+        )
     }
 }
 
@@ -3407,8 +2044,7 @@ private fun rememberPrivacySearchMatches(
                 stringResource(R.string.settings_manage_media_title),
                 stringResource(R.string.settings_manage_media_desc_granted),
                 stringResource(R.string.settings_manage_media_desc_prompt),
-                "delete",
-                "permission",
+                "delete", "permission",
             )
         )
     )
@@ -3463,440 +2099,237 @@ private fun rememberPrivacySearchMatches(
 }
 
 @Composable
-private fun SettingsPrivacySecurityCard(
+private fun SettingsPrivacySecurityContent(
     settings: SettingsState,
     preferences: SettingsPreferences,
     matches: PrivacySearchMatches,
+    hasStorageAccess: Boolean,
+    hasAllFiles: Boolean,
+    hasManageMedia: Boolean,
     onOpenSetPin: () -> Unit,
     onOpenDisablePin: () -> Unit,
     onOpenChangePin: () -> Unit,
+    onOpenDeleteMode: () -> Unit,
     onOpenSecureSharing: () -> Unit,
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var hasAllFiles by remember(context) {
-        mutableStateOf(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager())
-    }
-    var hasManageMedia by remember(context) {
-        mutableStateOf(StorageAccess.canManageMedia(context))
-    }
-    DisposableEffect(lifecycleOwner, context) {
-        val obs = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    hasAllFiles = Environment.isExternalStorageManager()
+
+    if (matches.showAppLock) {
+        SettingsToggle(
+            title = stringResource(R.string.settings_app_lock_title),
+            subtitle = stringResource(R.string.settings_app_lock_desc),
+            checked = settings.appLockEnabled && settings.hasPin,
+            onCheckedChange = { isChecked ->
+                if (isChecked) {
+                    if (settings.hasPin) preferences.setAppLockEnabled(true) else onOpenSetPin()
+                } else {
+                    if (settings.hasPin) onOpenDisablePin() else preferences.setAppLockEnabled(false)
                 }
-                hasManageMedia = StorageAccess.canManageMedia(context)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(obs)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
-    }
-
-    val privacyBlocks = buildList<@Composable () -> Unit> {
-        if (matches.showAppLock) {
-            add {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_app_lock_title),
-                        subtitle = stringResource(R.string.settings_app_lock_desc),
-                        checked = settings.appLockEnabled && settings.hasPin,
-                        onCheckedChange = { isChecked ->
-                            if (isChecked) {
-                                if (settings.hasPin) {
-                                    preferences.setAppLockEnabled(true)
-                                } else {
-                                    onOpenSetPin()
-                                }
-                            } else {
-                                if (settings.hasPin) {
-                                    onOpenDisablePin()
-                                } else {
-                                    preferences.setAppLockEnabled(false)
-                                }
-                            }
-                        }
-                    )
-
-                    if (settings.hasPin) {
-                        OutlinedButton(
-                            onClick = onOpenChangePin,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.settings_change_pin))
-                        }
-
-                        if (isBiometricHardwareAvailable(context)) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-                            SettingsSwitchRow(
-                                title = stringResource(R.string.settings_biometric_unlock_title),
-                                subtitle = stringResource(R.string.settings_biometric_unlock_desc),
-                                checked = settings.appLockBiometricsEnabled,
-                                onCheckedChange = { preferences.setAppLockBiometricsEnabled(it) }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        if (matches.showHideVault) {
-            add {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_hide_vault_title),
-                    subtitle = stringResource(R.string.settings_hide_vault_desc),
-                    checked = settings.vaultHideFromStorage,
-                    onCheckedChange = { preferences.setVaultHideFromStorage(it) }
+            },
+        )
+        if (settings.hasPin) {
+            SettingsAction(
+                title = stringResource(R.string.settings_change_pin),
+                onClick = onOpenChangePin,
+            )
+            if (isBiometricHardwareAvailable(context)) {
+                SettingsToggle(
+                    title = stringResource(R.string.settings_biometric_unlock_title),
+                    subtitle = stringResource(R.string.settings_biometric_unlock_desc),
+                    checked = settings.appLockBiometricsEnabled,
+                    onCheckedChange = { preferences.setAppLockBiometricsEnabled(it) },
                 )
             }
         }
-        if (matches.showStorageAccess) {
-            add {
-                val hasStorage = remember(context) { StorageAccess.hasWriteAccess(context) }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(
-                            stringResource(R.string.settings_storage_access_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            if (hasStorage) stringResource(R.string.settings_storage_access_desc_granted)
-                            else stringResource(R.string.settings_storage_access_desc_prompt),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (hasStorage) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Outlined.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        Button(
-                            onClick = {
-                                val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                    data = Uri.parse("package:${context.packageName}")
-                                }
-                                runCatching { context.startActivity(intent) }
-                            }
-                        ) {
-                            Text(stringResource(R.string.settings_storage_access_button))
-                        }
-                    }
-                }
-            }
-        }
-        if (matches.showSilentVault) {
-            add {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(
-                            stringResource(R.string.settings_silent_vault_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            if (hasAllFiles) stringResource(R.string.settings_silent_vault_desc_granted)
-                            else stringResource(R.string.settings_silent_vault_desc_prompt),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (hasAllFiles) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Outlined.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        Button(
-                            onClick = {
-                                val intent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                                    data = Uri.parse("package:${context.packageName}")
-                                }
-                                runCatching { context.startActivity(intent) }
-                                    .onFailure {
-                                        runCatching {
-                                            context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                                        }
-                                    }
-                            },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(stringResource(R.string.action_grant), style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
-            }
-        }
-        if (matches.showManageMedia) {
-            add {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(
-                            stringResource(R.string.settings_manage_media_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            if (hasManageMedia) stringResource(R.string.settings_manage_media_desc_granted)
-                            else stringResource(R.string.settings_manage_media_desc_prompt),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (hasManageMedia) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Outlined.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        Button(
-                            onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                    val intent = Intent(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA).apply {
-                                        data = Uri.parse("package:${context.packageName}")
-                                    }
-                                    runCatching { context.startActivity(intent) }
-                                        .onFailure {
-                                            runCatching {
-                                                context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA))
-                                            }
-                                        }
-                                }
-                            },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(stringResource(R.string.action_grant), style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
-            }
-        }
-        if (matches.showVaultBio) {
-            add {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_vault_biometric_title),
-                    subtitle = stringResource(R.string.settings_vault_biometric_desc),
-                    checked = settings.biometricLockEnabled,
-                    onCheckedChange = { enable ->
-                        if (enable) {
-                            preferences.setBiometricLockEnabled(true)
+    }
+
+    if (matches.showHideVault) {
+        SettingsToggle(
+            title = stringResource(R.string.settings_hide_vault_title),
+            subtitle = stringResource(R.string.settings_hide_vault_desc),
+            checked = settings.vaultHideFromStorage,
+            onCheckedChange = { preferences.setVaultHideFromStorage(it) },
+        )
+    }
+
+    if (matches.showVaultBio) {
+        SettingsToggle(
+            title = stringResource(R.string.settings_vault_biometric_title),
+            subtitle = stringResource(R.string.settings_vault_biometric_desc),
+            checked = settings.biometricLockEnabled,
+            onCheckedChange = { enable ->
+                if (enable) {
+                    preferences.setBiometricLockEnabled(true)
+                } else {
+                    val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
+                    if (keyguard == null || !keyguard.isDeviceSecure) {
+                        preferences.setBiometricLockEnabled(false)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val builder = android.hardware.biometrics.BiometricPrompt.Builder(context)
+                            .setTitle(context.getString(R.string.vault_unlock_title))
+                            .setSubtitle(context.getString(R.string.settings_vault_biometric_title))
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            builder.setAllowedAuthenticators(
+                                android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                                    android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                                    android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                            )
                         } else {
-                            // Require device authentication before disabling Vault protection.
-                            val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
-                            if (keyguard == null || !keyguard.isDeviceSecure) {
-                                preferences.setBiometricLockEnabled(false)
-                            } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                                val builder = android.hardware.biometrics.BiometricPrompt.Builder(context)
-                                    .setTitle(context.getString(R.string.vault_unlock_title))
-                                    .setSubtitle(context.getString(R.string.settings_vault_biometric_title))
-                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                                    builder.setAllowedAuthenticators(
-                                        android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                                            android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                                            android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
-                                    )
-                                } else {
-                                    @Suppress("DEPRECATION")
-                                    builder.setDeviceCredentialAllowed(true)
-                                }
-                                runCatching {
-                                    builder.build().authenticate(
-                                        android.os.CancellationSignal(),
-                                        context.mainExecutor,
-                                        object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
-                                            override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) {
-                                                preferences.setBiometricLockEnabled(false)
-                                            }
-                                        }
-                                    )
-                                }
-                            } else {
-                                Toast.makeText(context, R.string.vault_unlock_subtitle, Toast.LENGTH_SHORT).show()
-                            }
+                            @Suppress("DEPRECATION")
+                            builder.setDeviceCredentialAllowed(true)
                         }
-                    }
-                )
-            }
-        }
-        if (matches.showConfirmDelete) {
-            add {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_confirm_delete_title),
-                    subtitle = stringResource(R.string.settings_confirm_delete_desc),
-                    checked = settings.confirmDelete,
-                    onCheckedChange = { preferences.setConfirmDelete(it) }
-                )
-            }
-        }
-        if (matches.showDeleteMode) {
-            add {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(R.string.settings_delete_mode_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        stringResource(R.string.settings_delete_mode_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        MinisFilterChip(
-                            modifier = Modifier.weight(1f),
-                            selected = settings.deleteMode == DeleteMode.TRASH,
-                            onClick = { preferences.setDeleteMode(DeleteMode.TRASH) },
-                            label = {
-                                Text(
-                                    stringResource(R.string.settings_delete_mode_trash),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        )
-                        MinisFilterChip(
-                            modifier = Modifier.weight(1f),
-                            selected = settings.deleteMode == DeleteMode.PERMANENT,
-                            onClick = { preferences.setDeleteMode(DeleteMode.PERMANENT) },
-                            label = {
-                                Text(
-                                    stringResource(R.string.settings_delete_mode_permanent),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        )
-                        MinisFilterChip(
-                            modifier = Modifier.weight(1f),
-                            selected = settings.deleteMode == DeleteMode.ALWAYS_ASK,
-                            onClick = { preferences.setDeleteMode(DeleteMode.ALWAYS_ASK) },
-                            label = {
-                                Text(
-                                    stringResource(R.string.settings_delete_mode_always_ask),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        )
-                    }
-                }
-            }
-        }
-        if (matches.showSystemTrash) {
-            add {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_system_trash_title),
-                    subtitle = stringResource(R.string.settings_system_trash_desc),
-                    checked = settings.useSystemTrash,
-                    onCheckedChange = { preferences.setUseSystemTrash(it) }
-                )
-            }
-        }
-        if (matches.showSecureSharing) {
-            add {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onOpenSecureSharing() }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f).padding(end = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.Security,
-                                contentDescription = null,
-                                tint = if (settings.secureSharingMode != SecureSharingMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                stringResource(R.string.settings_secure_sharing_title),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
+                        runCatching {
+                            builder.build().authenticate(
+                                android.os.CancellationSignal(),
+                                context.mainExecutor,
+                                object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                                    override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) {
+                                        preferences.setBiometricLockEnabled(false)
+                                    }
+                                }
                             )
                         }
-                        Text(
-                            stringResource(settings.secureSharingMode.getTitleRes()),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (settings.secureSharingMode != SecureSharingMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            stringResource(settings.secureSharingMode.getDescriptionRes()),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    } else {
+                        Toast.makeText(context, R.string.vault_unlock_subtitle, Toast.LENGTH_SHORT).show()
                     }
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
                 }
+            },
+        )
+    }
+
+    if (matches.showStorageAccess) {
+        PermissionRow(
+            title = stringResource(R.string.settings_storage_access_title),
+            subtitle = if (hasStorageAccess) stringResource(R.string.settings_storage_access_desc_granted)
+            else stringResource(R.string.settings_storage_access_desc_prompt),
+            granted = hasStorageAccess,
+            buttonText = stringResource(R.string.settings_storage_access_button),
+            onGrant = {
+                val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                }
+                runCatching { context.startActivity(intent) }
+            },
+        )
+    }
+
+    if (matches.showSilentVault) {
+        PermissionRow(
+            title = stringResource(R.string.settings_silent_vault_title),
+            subtitle = if (hasAllFiles) stringResource(R.string.settings_silent_vault_desc_granted)
+            else stringResource(R.string.settings_silent_vault_desc_prompt),
+            granted = hasAllFiles,
+            buttonText = stringResource(R.string.action_grant),
+            onGrant = {
+                val intent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                }
+                runCatching { context.startActivity(intent) }.onFailure {
+                    runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                }
+            },
+        )
+    }
+
+    if (matches.showManageMedia) {
+        PermissionRow(
+            title = stringResource(R.string.settings_manage_media_title),
+            subtitle = if (hasManageMedia) stringResource(R.string.settings_manage_media_desc_granted)
+            else stringResource(R.string.settings_manage_media_desc_prompt),
+            granted = hasManageMedia,
+            buttonText = stringResource(R.string.action_grant),
+            onGrant = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val intent = Intent(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA).apply {
+                        data = Uri.parse("package:${context.packageName}")
+                    }
+                    runCatching { context.startActivity(intent) }.onFailure {
+                        runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA)) }
+                    }
+                }
+            },
+        )
+    }
+
+    if (matches.showConfirmDelete) {
+        SettingsToggle(
+            title = stringResource(R.string.settings_confirm_delete_title),
+            subtitle = stringResource(R.string.settings_confirm_delete_desc),
+            checked = settings.confirmDelete,
+            onCheckedChange = { preferences.setConfirmDelete(it) },
+        )
+    }
+
+    if (matches.showDeleteMode) {
+        val deleteModeLabel = stringResource(
+            when (settings.deleteMode) {
+                DeleteMode.TRASH -> R.string.settings_delete_mode_trash
+                DeleteMode.PERMANENT -> R.string.settings_delete_mode_permanent
+                DeleteMode.ALWAYS_ASK -> R.string.settings_delete_mode_always_ask
+            }
+        )
+        SettingsAction(
+            title = stringResource(R.string.settings_delete_mode_title),
+            value = deleteModeLabel,
+            subtitle = stringResource(R.string.settings_delete_mode_desc),
+            onClick = onOpenDeleteMode,
+        )
+    }
+
+    if (matches.showSystemTrash) {
+        SettingsToggle(
+            title = stringResource(R.string.settings_system_trash_title),
+            subtitle = stringResource(R.string.settings_system_trash_desc),
+            checked = settings.useSystemTrash,
+            onCheckedChange = { preferences.setUseSystemTrash(it) },
+        )
+    }
+
+    if (matches.showSecureSharing) {
+        SettingsAction(
+            title = stringResource(R.string.settings_secure_sharing_title),
+            value = stringResource(settings.secureSharingMode.getTitleRes()),
+            subtitle = stringResource(settings.secureSharingMode.getDescriptionRes()),
+            accentValue = settings.secureSharingMode != SecureSharingMode.OFF,
+            onClick = onOpenSecureSharing,
+        )
+    }
+}
+
+@Composable
+private fun PermissionRow(
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    buttonText: String,
+    onGrant: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (granted) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
+                }
+            }
+        } else {
+            Button(
+                onClick = onGrant,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(buttonText, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
-    SettingsSectionCard(privacyBlocks)
 }

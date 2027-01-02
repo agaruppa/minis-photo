@@ -1055,7 +1055,7 @@
     <string name="settings_vault_backup_password_desc">この保管庫バックアップを暗号化する強力なパスワードを設定してください。忘れるとバックアップを復元できません。</string>
     <string name="settings_vault_backup_password_label">パスワード</string>
     <string name="settings_vault_backup_password_confirm_label">パスワードの確認</string>
-    <string name="settings_vault_backup_password_too_short">6 文字以上で入力してください</string>
+    <string name="settings_vault_backup_password_too_short">8 文字以上で入力してください</string>
     <string name="settings_vault_backup_password_mismatch">パスワードが一致しません</string>
     <string name="settings_vault_backup_unlock_title">保管庫バックアップのロックを解除</string>
     <string name="settings_vault_backup_unlock_desc">この保管庫アーカイブの暗号化に使ったパスワードを入力してください。読み込んだ項目は保管庫に統合され、重複はスキップされます。</string>

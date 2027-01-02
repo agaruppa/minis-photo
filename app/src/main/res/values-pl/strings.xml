@@ -1088,7 +1088,7 @@
     <string name="settings_vault_backup_password_desc">Wybierz silne hasło do zaszyfrowania tej kopii sejfu. Jeśli je zapomnisz, odzyskanie danych będzie niemożliwe.</string>
     <string name="settings_vault_backup_password_label">Hasło</string>
     <string name="settings_vault_backup_password_confirm_label">Potwierdź hasło</string>
-    <string name="settings_vault_backup_password_too_short">Użyj co najmniej 6 znaków</string>
+    <string name="settings_vault_backup_password_too_short">Użyj co najmniej 8 znaków</string>
     <string name="settings_vault_backup_password_mismatch">Hasła nie są zgodne</string>
     <string name="settings_vault_backup_unlock_title">Odblokuj kopię sejfu</string>
     <string name="settings_vault_backup_unlock_desc">Wprowadź hasło użyte do zaszyfrowania tego archiwum sejfu. Zaimportowane elementy zostaną połączone z Twoim sejfem, a duplikaty zostaną pominięte.</string>

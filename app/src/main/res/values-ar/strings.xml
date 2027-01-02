@@ -1075,7 +1075,7 @@
     <string name="settings_vault_backup_password_desc">اختر كلمة مرور قوية لتشفير نسخة الخزنة هذه. إذا نسيتها فلا يمكن استرجاع النسخة.</string>
     <string name="settings_vault_backup_password_label">كلمة المرور</string>
     <string name="settings_vault_backup_password_confirm_label">تأكيد كلمة المرور</string>
-    <string name="settings_vault_backup_password_too_short">استخدم 6 أحرف على الأقل</string>
+    <string name="settings_vault_backup_password_too_short">استخدم 8 أحرف على الأقل</string>
     <string name="settings_vault_backup_password_mismatch">كلمتا المرور غير متطابقتين</string>
     <string name="settings_vault_backup_unlock_title">فتح النسخة الاحتياطية للخزنة</string>
     <string name="settings_vault_backup_unlock_desc">أدخل كلمة المرور المستخدمة لتشفير أرشيف الخزنة هذا. تُدمج العناصر المستوردة في خزنتك وتُتجاوز العناصر المكررة.</string>

@@ -56,11 +56,7 @@ suspend fun applyWallpaper(
         }
 
         val uri = if (image.path.startsWith(context.filesDir.absolutePath)) {
-            androidx.core.content.FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                File(image.path)
-            )
+            android.net.Uri.fromFile(File(image.path))
         } else {
             image.uri
         }
@@ -230,12 +226,8 @@ private fun calculateInSampleSize(width: Int, height: Int, reqWidth: Int, reqHei
 }
 
 fun launchSystemWallpaperPicker(context: Context, image: MediaImage) {
-    val uri = if (image.path.startsWith(context.filesDir.absolutePath)) {
-        androidx.core.content.FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            File(image.path)
-        )
+    val uri = if (image.path.startsWith(context.filesDir.absolutePath) || image.uri.scheme == "file") {
+        getShareUri(context, image)
     } else {
         image.uri
     }

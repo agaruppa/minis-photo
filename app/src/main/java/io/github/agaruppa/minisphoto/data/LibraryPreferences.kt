@@ -56,9 +56,17 @@ data class LibraryPreferencesState(
 
 /** Small, synchronous preference state. Media bytes and private metadata never live here. */
 class LibraryPreferences(context: Context) {
-    private val prefs = context.getSharedPreferences("library_preferences", Context.MODE_PRIVATE)
-    private val _state = MutableStateFlow(read())
+    private val prefs = context.applicationContext.getSharedPreferences("library_preferences", Context.MODE_PRIVATE)
+    private val _state: MutableStateFlow<LibraryPreferencesState> = synchronized(sharedLock) {
+        sharedState ?: MutableStateFlow(read()).also { sharedState = it }
+    }
     val state: StateFlow<LibraryPreferencesState> = _state.asStateFlow()
+
+    companion object {
+        private val sharedLock = Any()
+        @Volatile
+        private var sharedState: MutableStateFlow<LibraryPreferencesState>? = null
+    }
 
     fun setLocked(ids: Collection<Long>, locked: Boolean) = update {
         copy(lockedMedia = lockedMedia.toMutableSet().apply {
@@ -221,7 +229,7 @@ class LibraryPreferences(context: Context) {
         }
     }
 
-    fun restoreFromBackup(restored: LibraryPreferencesState, customTitles: Map<Long, String>) {
+    fun restoreFromBackup(restored: LibraryPreferencesState, customTitles: Map<Long, String>) = synchronized(sharedLock) {
         val merged = restored.copy(lockedMedia = _state.value.lockedMedia)
         _state.value = merged
         val editor = prefs.edit()
@@ -236,13 +244,16 @@ class LibraryPreferences(context: Context) {
                 editor.putString("title_$mediaId", clean)
             }
         }
+        writeInto(editor, merged)
         editor.apply()
-        write(merged)
     }
 
-    private fun update(transform: LibraryPreferencesState.() -> LibraryPreferencesState) {
-        _state.value = _state.value.transform()
-        write(_state.value)
+    private fun update(transform: LibraryPreferencesState.() -> LibraryPreferencesState) = synchronized(sharedLock) {
+        val updated = _state.value.transform()
+        _state.value = updated
+        val editor = prefs.edit()
+        writeInto(editor, updated)
+        editor.apply()
     }
 
     private fun readAlbumGroups(raw: String?): List<AlbumGroup> {
@@ -313,8 +324,8 @@ class LibraryPreferences(context: Context) {
             val sort = parts.getOrNull(1)?.let { runCatching { MediaSort.valueOf(it) }.getOrNull() }
             if (album != null && sort != null) album to sort else null
         }.toMap(),
-        excludedFolders = prefs.getStringSet("excluded_folders", emptySet()).orEmpty(),
-        includedFolders = prefs.getStringSet("included_folders", emptySet()).orEmpty(),
+        excludedFolders = prefs.getStringSet("excluded_folders", emptySet()).orEmpty().toSet(),
+        includedFolders = prefs.getStringSet("included_folders", emptySet()).orEmpty().toSet(),
         folderFilterMode = runCatching {
             FolderFilterMode.valueOf(prefs.getString("folder_filter_mode", null).orEmpty())
         }.getOrDefault(FolderFilterMode.BLACKLIST),
@@ -325,8 +336,8 @@ class LibraryPreferences(context: Context) {
             .getOrDefault(MediaSort.DATE_DESC),
     )
 
-    private fun write(state: LibraryPreferencesState) {
-        prefs.edit()
+    private fun writeInto(editor: android.content.SharedPreferences.Editor, state: LibraryPreferencesState) {
+        editor
             .putStringSet("locked", state.lockedMedia.mapTo(mutableSetOf(), Long::toString))
             .putStringSet("pinned_albums", state.pinnedAlbums.mapTo(mutableSetOf(), Long::toString))
             .putStringSet("album_covers", state.albumCovers.mapTo(mutableSetOf()) { "${it.key}:${it.value}" })
@@ -335,13 +346,12 @@ class LibraryPreferences(context: Context) {
             .putString("album_sort", state.albumSort.name)
             .putString("album_media_sort", state.albumMediaSort.name)
             .putStringSet("album_media_sort_overrides", state.albumMediaSortOverrides.mapTo(mutableSetOf()) { "${it.key}:${it.value.name}" })
-            .putStringSet("excluded_folders", state.excludedFolders)
-            .putStringSet("included_folders", state.includedFolders)
+            .putStringSet("excluded_folders", state.excludedFolders.toSet())
+            .putStringSet("included_folders", state.includedFolders.toSet())
             .putString("folder_filter_mode", state.folderFilterMode.name)
             .putString("album_groups_json", writeAlbumGroups(state.albumGroups))
             .putString("vault_album_sort", state.vaultAlbumSort.name)
             .putString("vault_media_sort", state.vaultMediaSort.name)
-            .apply()
     }
 }
 

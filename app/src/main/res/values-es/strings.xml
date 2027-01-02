@@ -1055,7 +1055,7 @@
     <string name="settings_vault_backup_password_desc">Elige una contraseña segura para cifrar esta copia de la caja fuerte. Si la olvidas, la copia no se podrá recuperar.</string>
     <string name="settings_vault_backup_password_label">Contraseña</string>
     <string name="settings_vault_backup_password_confirm_label">Confirmar contraseña</string>
-    <string name="settings_vault_backup_password_too_short">Usa al menos 6 caracteres</string>
+    <string name="settings_vault_backup_password_too_short">Usa al menos 8 caracteres</string>
     <string name="settings_vault_backup_password_mismatch">Las contraseñas no coinciden</string>
     <string name="settings_vault_backup_unlock_title">Desbloquear la copia de la caja fuerte</string>
     <string name="settings_vault_backup_unlock_desc">Introduce la contraseña usada para cifrar este archivo de la caja fuerte. Los elementos importados se combinan en tu caja fuerte y se omiten los duplicados.</string>

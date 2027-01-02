@@ -1055,7 +1055,7 @@
     <string name="settings_vault_backup_password_desc">Starkes Passwort wählen, um dieses Tresor-Backup zu verschlüsseln. Bei Verlust des Passworts kann das Backup nicht wiederhergestellt werden.</string>
     <string name="settings_vault_backup_password_label">Passwort</string>
     <string name="settings_vault_backup_password_confirm_label">Passwort bestätigen</string>
-    <string name="settings_vault_backup_password_too_short">Mindestens 6 Zeichen verwenden</string>
+    <string name="settings_vault_backup_password_too_short">Mindestens 8 Zeichen verwenden</string>
     <string name="settings_vault_backup_password_mismatch">Passwörter stimmen nicht überein</string>
     <string name="settings_vault_backup_unlock_title">Tresor-Backup entsperren</string>
     <string name="settings_vault_backup_unlock_desc">Passwort eingeben, mit dem dieses Archiv verschlüsselt wurde. Importierte Elemente werden in den Tresor übernommen, Duplikate übersprungen.</string>

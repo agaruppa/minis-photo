@@ -1055,7 +1055,7 @@
     <string name="settings_vault_backup_password_desc">Scegli una password forte per cifrare questo backup della cassaforte. Se la dimentichi, il backup non potrà essere recuperato.</string>
     <string name="settings_vault_backup_password_label">Password</string>
     <string name="settings_vault_backup_password_confirm_label">Conferma password</string>
-    <string name="settings_vault_backup_password_too_short">Usa almeno 6 caratteri</string>
+    <string name="settings_vault_backup_password_too_short">Usa almeno 8 caratteri</string>
     <string name="settings_vault_backup_password_mismatch">Le password non coincidono</string>
     <string name="settings_vault_backup_unlock_title">Sblocca il backup della cassaforte</string>
     <string name="settings_vault_backup_unlock_desc">Inserisci la password usata per cifrare questo archivio della cassaforte. Gli elementi importati vengono uniti alla tua cassaforte e i duplicati vengono saltati.</string>

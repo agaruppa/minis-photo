@@ -1056,7 +1056,7 @@
     <string name="settings_vault_backup_password_desc">Выберите надёжный пароль для шифрования этой копии. Если забыть его, копию не восстановить.</string>
     <string name="settings_vault_backup_password_label">Пароль</string>
     <string name="settings_vault_backup_password_confirm_label">Повторите пароль</string>
-    <string name="settings_vault_backup_password_too_short">Не менее 6 символов</string>
+    <string name="settings_vault_backup_password_too_short">Не менее 8 символов</string>
     <string name="settings_vault_backup_password_mismatch">Пароли не совпадают</string>
     <string name="settings_vault_backup_unlock_title">Разблокировать копию хранилища</string>
     <string name="settings_vault_backup_unlock_desc">Введите пароль, которым зашифрован этот архив. Импортированные элементы добавятся в хранилище, дубликаты будут пропущены.</string>

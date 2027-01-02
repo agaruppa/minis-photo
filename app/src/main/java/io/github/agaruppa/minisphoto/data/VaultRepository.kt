@@ -12,11 +12,15 @@ import android.provider.MediaStore
 import android.util.AtomicFile
 import android.webkit.MimeTypeMap
 import androidx.exifinterface.media.ExifInterface
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -25,6 +29,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.UUID
+import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
 import kotlin.math.abs
 
@@ -100,21 +106,20 @@ class VaultRepository(private val context: Context) {
 
     private val indexFile = AtomicFile(File(context.filesDir, "vault_index.json"))
 
-    // Every index read-modify-write sequence runs under this lock so a slow batch
-    // cannot overwrite an index update from a concurrent operation. Reentrant by
-    // design: load calls nested inside a locked operation are safe.
-    private val indexLock = Any()
+    // Every index read-modify-write sequence runs under this coroutine Mutex on Dispatchers.IO
+    // so slow batches cannot overwrite concurrent updates or block threads with runBlocking.
+    private val indexMutex = Mutex()
 
     private val _vaultMedia = MutableStateFlow<List<MediaImage>>(emptyList())
     val vaultMedia: StateFlow<List<MediaImage>> = _vaultMedia.asStateFlow()
 
-    init {
-        loadVaultItems()
-    }
-
     fun hasAllFilesAccess(): Boolean = StorageAccess.hasWriteAccess(context)
 
-    fun loadVaultItems(): List<MediaImage> = synchronized(indexLock) {
+    suspend fun loadVaultItems(): List<MediaImage> = indexLocked {
+        loadVaultItemsUnlocked()
+    }
+
+    private fun loadVaultItemsUnlocked(): List<MediaImage> {
         val items = readIndexStrict() ?: salvageCorruptIndex()
         val sortedItems = items.sortedWith(
             compareByDescending<VaultItem> { it.dateTaken }
@@ -124,7 +129,7 @@ class VaultRepository(private val context: Context) {
         )
         val mediaList = sortedItems.mapNotNull { item ->
             val file = File(vaultDir, item.vaultFileName)
-            if (file.exists() && file.length() > 0L) {
+            if (isContainedInVault(file) && file.exists() && file.length() > 0L) {
                 val uniqueId = if (item.id > 0) -item.id else item.id
                 MediaImage(
                     id = uniqueId,
@@ -151,7 +156,7 @@ class VaultRepository(private val context: Context) {
             }
         }
         _vaultMedia.value = mediaList
-        mediaList
+        return mediaList
     }
 
     /**
@@ -191,7 +196,7 @@ class VaultRepository(private val context: Context) {
         if (orphans.isEmpty()) {
             if (prunedStaleEntries) {
                 persistIndexVerified(validItems)
-                loadVaultItems()
+                loadVaultItemsUnlocked()
             }
             return@indexLocked 0
         }
@@ -233,7 +238,7 @@ class VaultRepository(private val context: Context) {
         if (!persistIndexVerified(validItems)) {
             return@indexLocked 0
         }
-        loadVaultItems()
+        loadVaultItemsUnlocked()
         recovered
     }
 
@@ -251,14 +256,10 @@ class VaultRepository(private val context: Context) {
         val total = mediaList.size
 
         for ((index, item) in mediaList.withIndex()) {
+            coroutineContext.ensureActive()
             onProgress?.invoke(index, total)
             val uniqueId = generateUniqueId(currentItems)
-            val prefix = "${uniqueId}_"
-            val cleanName = truncateToFileSystemLimit(
-                prefix,
-                sanitizeFileName(item.name.ifBlank { "media_$uniqueId" })
-            )
-            val vaultFileName = prefix + cleanName
+            val vaultFileName = obfuscatedVaultFileName(uniqueId, item.name, if (item.isVideo) "mp4" else "jpg")
             val targetFile = File(vaultDir, vaultFileName)
             val tempFile = File(vaultDir, ".${vaultFileName}.minisphoto_tmp")
 
@@ -400,7 +401,7 @@ class VaultRepository(private val context: Context) {
             silentSuccess = deletedOriginalIds.size == originalList.size
         }
 
-        loadVaultItems()
+        loadVaultItemsUnlocked()
         VaultMoveResult(
             vaultedMedia = vaultedList,
             originalMedia = originalList,
@@ -527,7 +528,7 @@ class VaultRepository(private val context: Context) {
             }
         }
         writeIndex(currentItems)
-        loadVaultItems()
+        loadVaultItemsUnlocked()
     }
 
     suspend fun restoreFromVault(
@@ -598,11 +599,13 @@ class VaultRepository(private val context: Context) {
         onProgress?.invoke(total, total)
 
         writeIndex(currentItems)
-        loadVaultItems()
+        loadVaultItemsUnlocked()
 
         if (pathsToScan.isNotEmpty()) {
             awaitMediaScan(pathsToScan)
         }
+        io.github.agaruppa.minisphoto.decoder.MotionPhotoExtractor.clearCacheFiles(context)
+        io.github.agaruppa.minisphoto.ui.clearSharedMediaCache(context)
 
         VaultRestoreResult(
             restored = restoredList,
@@ -630,7 +633,7 @@ class VaultRepository(private val context: Context) {
         )
         currentItems[index] = updatedItem
         writeIndex(currentItems)
-        val reloaded = loadVaultItems()
+        val reloaded = loadVaultItemsUnlocked()
         reloaded.firstOrNull { abs(it.id) == targetId }
     }
 
@@ -659,7 +662,7 @@ class VaultRepository(private val context: Context) {
             dateModified = System.currentTimeMillis(),
         )
         if (!writeIndex(currentItems)) return@indexLocked null
-        val reloaded = loadVaultItems()
+        val reloaded = loadVaultItemsUnlocked()
         reloaded.firstOrNull { abs(it.id) == targetId }
     }
 
@@ -719,7 +722,7 @@ class VaultRepository(private val context: Context) {
             dateModified = now,
         )
         if (!writeIndex(currentItems)) return@indexLocked null
-        val reloaded = loadVaultItems()
+        val reloaded = loadVaultItemsUnlocked()
         reloaded.firstOrNull { abs(it.id) == targetId }
     }
 
@@ -736,8 +739,7 @@ class VaultRepository(private val context: Context) {
         val baseName = source.name.substringBeforeLast('.').ifBlank { "photo_$uniqueId" }
         val cleanExt = extension.lowercase(Locale.ROOT).ifBlank { "jpg" }
         val newOriginalName = sanitizeFileName("${baseName}_minisphoto.$cleanExt")
-        val prefix = "${uniqueId}_"
-        val vaultFileName = prefix + truncateToFileSystemLimit(prefix, newOriginalName)
+        val vaultFileName = obfuscatedVaultFileName(uniqueId, newOriginalName, cleanExt)
         val targetFile = File(vaultDir, vaultFileName)
         val tempFile = File(vaultDir, ".${vaultFileName}.minisphoto_tmp")
 
@@ -795,7 +797,7 @@ class VaultRepository(private val context: Context) {
             runCatching { targetFile.delete() }
             return@indexLocked null
         }
-        val reloaded = loadVaultItems()
+        val reloaded = loadVaultItemsUnlocked()
         reloaded.firstOrNull { abs(it.id) == uniqueId }
     }
 
@@ -826,7 +828,9 @@ class VaultRepository(private val context: Context) {
             }
         }
         writeIndex(currentItems)
-        loadVaultItems()
+        loadVaultItemsUnlocked()
+        io.github.agaruppa.minisphoto.decoder.MotionPhotoExtractor.clearCacheFiles(context)
+        io.github.agaruppa.minisphoto.ui.clearSharedMediaCache(context)
     }
 
     suspend fun exportEncryptedBackup(
@@ -836,11 +840,11 @@ class VaultRepository(private val context: Context) {
     ): Result<VaultBackupExportResult> = withContext(Dispatchers.IO) {
         val pwCopy = password.copyOf()
         try {
-            val validEntries = synchronized(indexLock) {
+            val validEntries = indexMutex.withLock {
                 val items = readIndexStrict() ?: salvageCorruptIndex()
                 items.mapNotNull { item ->
                     val diskFile = File(vaultDir, item.vaultFileName)
-                    if (diskFile.exists() && diskFile.length() > 0L) item to diskFile else null
+                    if (isContainedInVault(diskFile) && diskFile.exists() && diskFile.length() > 0L) item to diskFile else null
                 }
             }
             if (validEntries.isEmpty()) {
@@ -913,6 +917,7 @@ class VaultRepository(private val context: Context) {
 
             Result.success(VaultBackupExportResult(exportedCount = total, totalBytes = totalPayloadBytes))
         } catch (err: Throwable) {
+            if (err is CancellationException) throw err
             Result.failure(err)
         } finally {
             pwCopy.fill('\u0000')
@@ -948,9 +953,13 @@ class VaultRepository(private val context: Context) {
                             var manifestByEntry: Map<String, VaultItem>? = null
                             var totalExpected = 0
                             var processed = 0
+                            var totalExtractedBytes = 0L
+                            val maxSingleEntryBytes = 4L * 1024 * 1024 * 1024
+                            val maxTotalExtractedBytes = 16L * 1024 * 1024 * 1024
                             val copyBuf = ByteArray(65_536)
 
                             while (true) {
+                                coroutineContext.ensureActive()
                                 val entry = zipIn.nextEntry ?: break
                                 val entryName = entry.name
                                 if (entryName == "manifest.json" && manifestByEntry == null) {
@@ -992,12 +1001,12 @@ class VaultRepository(private val context: Context) {
                                 }
 
                                 val uniqueId = generateUniqueId(currentItems)
-                                val prefix = "${uniqueId}_"
-                                val cleanName = truncateToFileSystemLimit(
-                                    prefix,
-                                    sanitizeFileName(itemMeta.originalName.ifBlank { stripVaultPrefix(itemMeta.vaultFileName) })
+                                val fallbackExt = if (itemMeta.isVideo) "mp4" else "jpg"
+                                val newVaultFileName = obfuscatedVaultFileName(
+                                    uniqueId,
+                                    itemMeta.originalName.ifBlank { stripVaultPrefix(itemMeta.vaultFileName) },
+                                    fallbackExt,
                                 )
-                                val newVaultFileName = prefix + cleanName
                                 val targetFile = File(vaultDir, newVaultFileName)
                                 val tempFile = File(vaultDir, ".${newVaultFileName}.minisphoto_tmp")
 
@@ -1005,10 +1014,15 @@ class VaultRepository(private val context: Context) {
                                     var written = 0L
                                     FileOutputStream(tempFile).use { fileOut ->
                                         while (true) {
+                                            coroutineContext.ensureActive()
                                             val read = zipIn.read(copyBuf)
                                             if (read <= 0) break
-                                            fileOut.write(copyBuf, 0, read)
                                             written += read
+                                            totalExtractedBytes += read
+                                            if (written > maxSingleEntryBytes || totalExtractedBytes > maxTotalExtractedBytes) {
+                                                throw VaultInvalidArchiveException("Vault backup exceeds maximum allowed extracted size")
+                                            }
+                                            fileOut.write(copyBuf, 0, read)
                                         }
                                         fileOut.flush()
                                         runCatching { fileOut.fd.sync() }
@@ -1085,7 +1099,7 @@ class VaultRepository(private val context: Context) {
                     }
                     return@indexLocked Result.failure(IllegalStateException("Could not save Vault index"))
                 }
-                loadVaultItems()
+                loadVaultItemsUnlocked()
             }
 
             Result.success(
@@ -1096,7 +1110,8 @@ class VaultRepository(private val context: Context) {
                 )
             )
         } catch (err: Throwable) {
-            loadVaultItems()
+            if (err is CancellationException) throw err
+            loadVaultItemsUnlocked()
             Result.failure(err)
         } finally {
             pwCopy.fill('\u0000')
@@ -1179,7 +1194,9 @@ class VaultRepository(private val context: Context) {
         effectiveModMs: Long,
         includeFallback: Boolean,
     ): VaultRestoreTarget? {
-        val preferredParent = if (item.originalPath.isNotBlank()) File(item.originalPath).parentFile else null
+        val preferredParent = if (item.originalPath.isNotBlank()) {
+            File(item.originalPath).parentFile?.takeIf { isSafePublicRestoreDir(it) }
+        } else null
         @Suppress("DEPRECATION")
         val fallbackParent = Environment.getExternalStoragePublicDirectory(
             if (item.isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
@@ -1192,7 +1209,8 @@ class VaultRepository(private val context: Context) {
         val expectedBytes = vaultFile.length()
         for (parent in parents) {
             if (!parent.isDirectory && !runCatching { parent.mkdirs() }.getOrDefault(false)) continue
-            val destFile = uniqueDestinationFile(parent, item.originalName.ifBlank { vaultFile.name })
+            val safeName = sanitizeFileName(item.originalName.ifBlank { stripVaultPrefix(vaultFile.name) })
+            val destFile = uniqueDestinationFile(parent, safeName)
             val copied = runCatching {
                 vaultFile.copyTo(destFile, overwrite = false)
                 destFile.exists() && destFile.length() > 0L && (expectedBytes <= 0L || destFile.length() == expectedBytes)
@@ -1353,8 +1371,9 @@ class VaultRepository(private val context: Context) {
                 } else {
                     emptySet()
                 }
-                if (candidateVolume.isNotBlank() && afterVolume.isNotBlank() && candidateVolume in knownVolumes) {
-                    volume = candidateVolume
+                val matchedVolume = knownVolumes.firstOrNull { it.equals(candidateVolume, ignoreCase = true) }
+                if (matchedVolume != null && afterVolume.isNotBlank()) {
+                    volume = matchedVolume
                     relativeParent = afterVolume
                 }
             }
@@ -1482,23 +1501,69 @@ class VaultRepository(private val context: Context) {
             ?: if (isVideo) "video/mp4" else "image/jpeg"
     }
 
+    private fun obfuscatedVaultFileName(uniqueId: Long, originalName: String, fallbackExt: String): String {
+        val rawExt = originalName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val cleanExt = rawExt.filter { it.isLetterOrDigit() }.take(10).ifBlank {
+            fallbackExt.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }.take(10)
+        }
+        val token = UUID.randomUUID().toString().replace("-", "").take(16)
+        return if (cleanExt.isNotEmpty()) "${uniqueId}_${token}.$cleanExt" else "${uniqueId}_${token}"
+    }
+
+    private fun isContainedInVault(file: File): Boolean {
+        return runCatching {
+            val vaultCanonical = vaultDir.canonicalFile
+            file.canonicalFile.parentFile == vaultCanonical
+        }.getOrDefault(false)
+    }
+
+    private fun isSafePublicRestoreDir(dir: File): Boolean {
+        return runCatching {
+            val canonical = dir.canonicalPath
+            val appFiles = context.filesDir.canonicalPath
+            val appCache = context.cacheDir.canonicalPath
+            val appData = context.applicationInfo.dataDir?.let { File(it).canonicalPath }.orEmpty()
+            if (canonical == appFiles || canonical.startsWith("$appFiles/")) return@runCatching false
+            if (canonical == appCache || canonical.startsWith("$appCache/")) return@runCatching false
+            if (appData.isNotBlank() && (canonical == appData || canonical.startsWith("$appData/"))) return@runCatching false
+            val primaryRoot = Environment.getExternalStorageDirectory().canonicalPath
+            val underPrimary = canonical == primaryRoot || canonical.startsWith("$primaryRoot/")
+            val underStorage = canonical.startsWith("/storage/") &&
+                !canonical.contains("/Android/data", ignoreCase = true) &&
+                !canonical.contains("/Android/obb", ignoreCase = true)
+            (underPrimary || underStorage) &&
+                !canonical.contains("/Android/data", ignoreCase = true) &&
+                !canonical.contains("/Android/obb", ignoreCase = true)
+        }.getOrDefault(false)
+    }
+
     private suspend fun <T> indexLocked(block: suspend () -> T): T =
         withContext(Dispatchers.IO) {
-            synchronized(indexLock) {
-                kotlinx.coroutines.runBlocking { block() }
-            }
+            indexMutex.withLock { block() }
         }
 
     private fun parseVaultItem(obj: JSONObject): VaultItem? {
         val vaultFileName = obj.optString("vaultFileName")
-        if (vaultFileName.isBlank()) return null
+        if (vaultFileName.isBlank() ||
+            vaultFileName.startsWith(".") ||
+            vaultFileName.contains('/') ||
+            vaultFileName.contains('\\') ||
+            vaultFileName.contains("..")
+        ) return null
+        if (!isContainedInVault(File(vaultDir, vaultFileName))) return null
         val id = obj.optLong("id")
         if (id <= 0L) return null
+        val rawOrigName = obj.optString("originalName").ifBlank { stripVaultPrefix(vaultFileName) }
+        val safeOrigName = sanitizeFileName(rawOrigName)
+        val rawOrigPath = obj.optString("originalPath")
+        val safeOrigPath = if (rawOrigPath.isNotBlank() &&
+            File(rawOrigPath).parentFile?.let { isSafePublicRestoreDir(it) } == true
+        ) rawOrigPath else ""
         return VaultItem(
             id = id,
             vaultFileName = vaultFileName,
-            originalName = obj.optString("originalName").ifBlank { stripVaultPrefix(vaultFileName) },
-            originalPath = obj.optString("originalPath"),
+            originalName = safeOrigName,
+            originalPath = safeOrigPath,
             originalBucketName = obj.optString("originalBucketName"),
             originalBucketId = obj.optLong("originalBucketId"),
             dateTaken = obj.optLong("dateTaken"),
@@ -1523,7 +1588,14 @@ class VaultRepository(private val context: Context) {
         val backupFile = File("${file.path}.bak")
         if (!file.exists() && !backupFile.exists()) return emptyList()
         return try {
-            val json = indexFile.openRead().bufferedReader().use { it.readText() }
+            val rawBytes = indexFile.openRead().use { it.readBytes() }
+            if (rawBytes.isEmpty()) return null
+            val plainBytes = if (VaultStorageCrypto.isEncryptedPayload(rawBytes)) {
+                VaultStorageCrypto.decrypt(rawBytes)
+            } else {
+                rawBytes
+            }
+            val json = String(plainBytes, Charsets.UTF_8)
             if (json.isBlank()) return null
             val array = JSONArray(json)
             val list = mutableListOf<VaultItem>()
@@ -1549,16 +1621,23 @@ class VaultRepository(private val context: Context) {
         val usedIds = mutableSetOf<Long>()
 
         if (file.exists()) {
-            val raw = runCatching { file.readText(Charsets.UTF_8) }.getOrNull().orEmpty()
-            if (raw.isNotBlank()) {
+            val rawBytes = runCatching { file.readBytes() }.getOrNull()
+            if (rawBytes != null && rawBytes.isNotEmpty()) {
                 val backupFile = File(context.filesDir, "vault_index.corrupt.bak")
                 runCatching { file.copyTo(backupFile, overwrite = true) }
-                val objectPattern = Regex("\\{[^{}]*\"vaultFileName\"[^{}]*\\}")
-                for (match in objectPattern.findAll(raw)) {
-                    val item = runCatching { parseVaultItem(JSONObject(match.value)) }.getOrNull() ?: continue
-                    val diskFile = File(vaultDir, item.vaultFileName)
-                    if (diskFile.exists() && diskFile.length() > 0L && knownNames.add(item.vaultFileName) && usedIds.add(item.id)) {
-                        salvaged.add(item)
+                val raw = if (!VaultStorageCrypto.isEncryptedPayload(rawBytes)) {
+                    String(rawBytes, Charsets.UTF_8)
+                } else {
+                    runCatching { String(VaultStorageCrypto.decrypt(rawBytes), Charsets.UTF_8) }.getOrDefault("")
+                }
+                if (raw.isNotBlank()) {
+                    val objectPattern = Regex("\\{[^{}]*\"vaultFileName\"[^{}]*\\}")
+                    for (match in objectPattern.findAll(raw)) {
+                        val item = runCatching { parseVaultItem(JSONObject(match.value)) }.getOrNull() ?: continue
+                        val diskFile = File(vaultDir, item.vaultFileName)
+                        if (diskFile.exists() && diskFile.length() > 0L && knownNames.add(item.vaultFileName) && usedIds.add(item.id)) {
+                            salvaged.add(item)
+                        }
                     }
                 }
             }
@@ -1639,8 +1718,12 @@ class VaultRepository(private val context: Context) {
                 }
                 array.put(obj)
             }
+            val plainBytes = array.toString(2).toByteArray(Charsets.UTF_8)
+            val payloadBytes = runCatching { VaultStorageCrypto.encrypt(plainBytes) }
+                .onFailure { android.util.Log.w("MinisPhotoVault", "KeyStore unavailable for vault index encryption", it) }
+                .getOrElse { plainBytes }
             stream = indexFile.startWrite()
-            stream.write(array.toString(2).toByteArray(Charsets.UTF_8))
+            stream.write(payloadBytes)
             stream.fd.sync()
             indexFile.finishWrite(stream)
             true

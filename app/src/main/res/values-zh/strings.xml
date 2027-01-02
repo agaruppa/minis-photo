@@ -1059,7 +1059,7 @@
     <string name="settings_vault_backup_password_desc">选择一个强密码来加密此私密相册备份。如果忘记密码，备份将无法恢复。</string>
     <string name="settings_vault_backup_password_label">密码</string>
     <string name="settings_vault_backup_password_confirm_label">确认密码</string>
-    <string name="settings_vault_backup_password_too_short">至少使用 6 个字符</string>
+    <string name="settings_vault_backup_password_too_short">至少使用 8 个字符</string>
     <string name="settings_vault_backup_password_mismatch">两次输入的密码不一致</string>
     <string name="settings_vault_backup_unlock_title">解锁私密相册备份</string>
     <string name="settings_vault_backup_unlock_desc">输入用于加密此私密相册归档的密码。导入的项目会合并到您的私密相册，重复项目将被跳过。</string>

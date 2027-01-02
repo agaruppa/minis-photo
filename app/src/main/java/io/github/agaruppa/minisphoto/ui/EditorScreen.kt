@@ -109,6 +109,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -152,7 +153,9 @@ import io.github.agaruppa.minisphoto.data.isSvg
 import io.github.agaruppa.minisphoto.data.SettingsPreferences
 import io.github.agaruppa.minisphoto.data.isRaw
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -343,8 +346,9 @@ fun EditorScreen(
         }
     }
 
-    val rawPreview by produceState<Bitmap?>(null, image.id) { value = loadEditorPreview(context, image) }
+    val rawPreview by produceState<Bitmap?>(null, image.id, image.uri, image.path) { value = loadEditorPreview(context, image) }
     var editorView by remember { mutableStateOf<EditorCanvasView?>(null) }
+    var hasCustomCrop by remember(image.id) { mutableStateOf(false) }
 
     var category by remember { mutableStateOf(EditorCategory.TRANSFORM) }
     var transformSubPanel by remember { mutableStateOf(TransformSubPanel.STRAIGHTEN) }
@@ -384,11 +388,27 @@ fun EditorScreen(
     var showTextInputDialog by remember { mutableStateOf(false) }
     var cropPreset by remember { mutableStateOf("Manual") }
 
-    val baseWidth = if (rotation == 90 || rotation == 270) image.height else image.width
-    val baseHeight = if (rotation == 90 || rotation == 270) image.width else image.height
+    val orientedRawW = remember(image.id, image.width, image.height, image.orientation, rawPreview) {
+        val swap = image.orientation == 90 || image.orientation == 270
+        val w = if (swap) image.height else image.width
+        w.takeIf { it > 0 } ?: rawPreview?.width ?: 1080
+    }
+    val orientedRawH = remember(image.id, image.width, image.height, image.orientation, rawPreview) {
+        val swap = image.orientation == 90 || image.orientation == 270
+        val h = if (swap) image.width else image.height
+        h.takeIf { it > 0 } ?: rawPreview?.height ?: 1080
+    }
+    val baseWidth = if (rotation == 90 || rotation == 270) orientedRawH else orientedRawW
+    val baseHeight = if (rotation == 90 || rotation == 270) orientedRawW else orientedRawH
     var resizeWidth by remember(image.id, rotation) { mutableStateOf(baseWidth.toString()) }
     var resizeHeight by remember(image.id, rotation) { mutableStateOf(baseHeight.toString()) }
     var isCustomResized by remember(image.id, rotation) { mutableStateOf(false) }
+    LaunchedEffect(baseWidth, baseHeight, isCustomResized) {
+        if (!isCustomResized) {
+            resizeWidth = baseWidth.toString()
+            resizeHeight = baseHeight.toString()
+        }
+    }
     var targetMaxBytes by remember(image.id, rotation) { mutableStateOf<Long?>(null) }
     var lockAspect by remember { mutableStateOf(true) }
     var showResizeDialog by remember { mutableStateOf(false) }
@@ -459,7 +479,7 @@ fun EditorScreen(
         isCustomResized ||
         canUndo ||
         (editorView?.session?.textOverlays?.isNotEmpty() == true) ||
-        (editorView?.hasCustomCrop() == true)
+        hasCustomCrop
 
     val requestClose: () -> Unit = {
         if (hasAnyEdits && !saving) {
@@ -508,6 +528,9 @@ fun EditorScreen(
                         view.onHistoryChanged = { u, r ->
                             canUndo = u
                             canRedo = r
+                        }
+                        view.onCropChanged = { custom ->
+                            hasCustomCrop = custom
                         }
                     }
                 },
@@ -619,7 +642,7 @@ fun EditorScreen(
                 perspectiveH = perspectiveH,
                 cropPreset = cropPreset,
                 isCustomResized = isCustomResized,
-                hasCustomCrop = editorView?.hasCustomCrop() == true,
+                hasCustomCrop = hasCustomCrop,
                 onRotateLeft = { rotation = (rotation - 90 + 360) % 360 },
                 onRotateRight = { rotation = (rotation + 90) % 360 },
                 onToggleFlipH = { flipHorizontal = !flipHorizontal },
@@ -1002,11 +1025,14 @@ fun EditorScreen(
     }
 
     if (showResizeDialog) {
+        val activeCrop = editorView?.session?.crop
+        val croppedBaseW = ((activeCrop?.width() ?: 1f) * baseWidth).roundToInt().coerceAtLeast(1)
+        val croppedBaseH = ((activeCrop?.height() ?: 1f) * baseHeight).roundToInt().coerceAtLeast(1)
         ResizeDialog(
-            baseWidth = baseWidth,
-            baseHeight = baseHeight,
-            currentWidth = resizeWidth,
-            currentHeight = resizeHeight,
+            baseWidth = croppedBaseW,
+            baseHeight = croppedBaseH,
+            currentWidth = if (isCustomResized) resizeWidth else croppedBaseW.toString(),
+            currentHeight = if (isCustomResized) resizeHeight else croppedBaseH.toString(),
             lockAspect = lockAspect,
             onDismiss = { showResizeDialog = false },
             onApply = { w, h, maxBytes ->
@@ -1018,8 +1044,8 @@ fun EditorScreen(
             },
             onReset = {
                 isCustomResized = false
-                resizeWidth = baseWidth.toString()
-                resizeHeight = baseHeight.toString()
+                resizeWidth = croppedBaseW.toString()
+                resizeHeight = croppedBaseH.toString()
                 targetMaxBytes = null
                 showResizeDialog = false
             }
@@ -1055,7 +1081,7 @@ fun EditorScreen(
                 saving = true
                 scope.launch {
                     if (isVaultImage && onSaveVaultEdit != null) {
-                        val tags = readEditorExifTags(context, image)
+                        val tags = withContext(Dispatchers.IO) { readEditorExifTags(context, image) }
                         val bytes = runCatching {
                             renderEditedBitmapToBytes(
                                 context = context,
@@ -1102,7 +1128,7 @@ fun EditorScreen(
                         return@launch
                     }
                     if (shouldOverwrite) {
-                        val tags = readEditorExifTags(context, image)
+                        val tags = withContext(Dispatchers.IO) { readEditorExifTags(context, image) }
                         val bytes = runCatching {
                             renderEditedBitmapToBytes(
                                 context = context,
@@ -1558,15 +1584,16 @@ private fun TransformDeck(
             }
             TransformSubPanel.RATIO -> {
                 val ratioScroll = rememberScrollState()
+                val manualLabel = stringResource(R.string.editor_crop_manual)
                 val presets = listOf(
-                    stringResource(R.string.editor_crop_manual) to null,
-                    "1:1" to 1f,
-                    "4:3" to 4f / 3f,
-                    "3:4" to 3f / 4f,
-                    "16:9" to 16f / 9f,
-                    "9:16" to 9f / 16f,
-                    "3:2" to 3f / 2f,
-                    "2:3" to 2f / 3f,
+                    Triple("Manual", manualLabel, null),
+                    Triple("1:1", "1:1", 1f),
+                    Triple("4:3", "4:3", 4f / 3f),
+                    Triple("3:4", "3:4", 3f / 4f),
+                    Triple("16:9", "16:9", 16f / 9f),
+                    Triple("9:16", "9:16", 9f / 16f),
+                    Triple("3:2", "3:2", 3f / 2f),
+                    Triple("2:3", "2:3", 2f / 3f),
                 )
                 Row(
                     modifier = Modifier
@@ -1577,11 +1604,11 @@ private fun TransformDeck(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    presets.forEach { (name, ratio) ->
+                    presets.forEach { (key, label, ratio) ->
                         MinisFilterChip(
-                            selected = cropPreset == name,
-                            onClick = { onSelectCropAspect(name, ratio) },
-                            label = { Text(name, style = MaterialTheme.typography.labelMedium) }
+                            selected = cropPreset == key,
+                            onClick = { onSelectCropAspect(key, ratio) },
+                            label = { Text(label, style = MaterialTheme.typography.labelMedium) }
                         )
                     }
                 }

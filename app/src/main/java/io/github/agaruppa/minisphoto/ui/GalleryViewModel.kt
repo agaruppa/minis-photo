@@ -86,6 +86,9 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         FolderOpsRefreshSignal.register(folderOpsRefreshListener)
+        viewModelScope.launch(Dispatchers.IO) {
+            vaultRepository.loadVaultItems()
+        }
         viewModelScope.launch {
             trashRepository.trashedMedia.collect { trashedList ->
                 val combined = loadCombinedTrash(trashedList)

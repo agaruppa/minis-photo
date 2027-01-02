@@ -16,6 +16,7 @@ import android.graphics.Shader
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import io.github.agaruppa.minisphoto.data.LibraryPreferences
@@ -122,10 +123,21 @@ private val EXIF_TAGS_TO_PRESERVE = listOf(
     ExifInterface.TAG_FLASH,
     ExifInterface.TAG_WHITE_BALANCE,
     ExifInterface.TAG_SCENE_CAPTURE_TYPE,
+    ExifInterface.TAG_EXPOSURE_BIAS_VALUE,
+    ExifInterface.TAG_EXPOSURE_PROGRAM,
+    ExifInterface.TAG_METERING_MODE,
+    ExifInterface.TAG_LIGHT_SOURCE,
+    ExifInterface.TAG_COLOR_SPACE,
+    ExifInterface.TAG_DIGITAL_ZOOM_RATIO,
     ExifInterface.TAG_DATETIME_ORIGINAL,
+    ExifInterface.TAG_DATETIME,
     ExifInterface.TAG_DATETIME_DIGITIZED,
     ExifInterface.TAG_OFFSET_TIME_ORIGINAL,
+    ExifInterface.TAG_OFFSET_TIME,
     ExifInterface.TAG_OFFSET_TIME_DIGITIZED,
+    ExifInterface.TAG_SUBSEC_TIME_ORIGINAL,
+    ExifInterface.TAG_SUBSEC_TIME,
+    ExifInterface.TAG_SUBSEC_TIME_DIGITIZED,
     ExifInterface.TAG_IMAGE_DESCRIPTION,
     ExifInterface.TAG_USER_COMMENT,
     ExifInterface.TAG_ARTIST,
@@ -133,6 +145,9 @@ private val EXIF_TAGS_TO_PRESERVE = listOf(
     "DocumentName",
     "XPTitle",
     "XPComment",
+    "XPAuthor",
+    "XPKeywords",
+    "XPSubject",
     ExifInterface.TAG_GPS_LATITUDE,
     ExifInterface.TAG_GPS_LATITUDE_REF,
     ExifInterface.TAG_GPS_LONGITUDE,
@@ -142,23 +157,39 @@ private val EXIF_TAGS_TO_PRESERVE = listOf(
     ExifInterface.TAG_GPS_TIMESTAMP,
     ExifInterface.TAG_GPS_DATESTAMP,
     ExifInterface.TAG_GPS_PROCESSING_METHOD,
+    ExifInterface.TAG_GPS_IMG_DIRECTION,
+    ExifInterface.TAG_GPS_IMG_DIRECTION_REF,
+    ExifInterface.TAG_GPS_SPEED,
+    ExifInterface.TAG_GPS_SPEED_REF,
     ExifInterface.TAG_IMAGE_UNIQUE_ID
 )
 
 internal fun readEditorExifTags(context: Context, sourceImage: MediaImage): Map<String, String> {
     return runCatching {
-        val srcExif = if (sourceImage.path.isNotBlank() && File(sourceImage.path).exists()) {
-            ExifInterface(sourceImage.path)
-        } else {
-            context.contentResolver.openInputStream(sourceImage.uri)?.use {
-                ExifInterface(it)
-            }
+        val directFile = sourceImage.path.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.exists() && it.canRead() }
+        val srcExif = (if (directFile != null) {
+            runCatching { ExifInterface(directFile) }.getOrNull()
+        } else null) ?: run {
+            val targetUri = if (Build.VERSION.SDK_INT >= 29 && sourceImage.uri.scheme == android.content.ContentResolver.SCHEME_CONTENT) {
+                runCatching { MediaStore.setRequireOriginal(sourceImage.uri) }.getOrDefault(sourceImage.uri)
+            } else sourceImage.uri
+            runCatching {
+                context.contentResolver.openInputStream(targetUri)?.use { ExifInterface(it) }
+            }.getOrNull() ?: if (targetUri != sourceImage.uri) {
+                runCatching {
+                    context.contentResolver.openInputStream(sourceImage.uri)?.use { ExifInterface(it) }
+                }.getOrNull()
+            } else null
         } ?: return emptyMap()
 
         val map = mutableMapOf<String, String>()
         for (tag in EXIF_TAGS_TO_PRESERVE) {
-            val value = srcExif.getAttribute(tag)
-            if (value != null) {
+            val value = when (tag) {
+                ExifInterface.TAG_USER_COMMENT -> io.github.agaruppa.minisphoto.data.decodeExifUserComment(srcExif)
+                ExifInterface.TAG_IMAGE_DESCRIPTION -> io.github.agaruppa.minisphoto.data.decodeExifTagSmartly(srcExif, tag)
+                else -> srcExif.getAttribute(tag)
+            }
+            if (!value.isNullOrBlank()) {
                 map[tag] = value
             }
         }
@@ -171,14 +202,17 @@ internal fun readEditorExifTags(context: Context, sourceImage: MediaImage): Map<
         }
         map
     }.onFailure { error ->
-        // Not silent: an unreadable source EXIF means the overwritten file would lose its metadata.
         android.util.Log.w("MinisPhoto", "editor: EXIF read failed for ${sourceImage.name}", error)
     }.getOrDefault(emptyMap())
 }
 
 private fun applyExifTags(dstExif: ExifInterface, tags: Map<String, String>) {
     for ((tag, value) in tags) {
-        dstExif.setAttribute(tag, value)
+        if (tag == ExifInterface.TAG_USER_COMMENT || tag == ExifInterface.TAG_IMAGE_DESCRIPTION) {
+            io.github.agaruppa.minisphoto.data.setExifAttributeUnicode(dstExif, tag, value)
+        } else {
+            dstExif.setAttribute(tag, value)
+        }
     }
     dstExif.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
     dstExif.setAttribute(ExifInterface.TAG_SOFTWARE, "Minis Photo")
@@ -515,9 +549,11 @@ internal suspend fun saveEditedCopy(
     val nowSec = nowMs / 1000L
     val preservedTakenMs = image.dateTaken.takeIf { it > 0L } ?: nowMs
     val targetRelativePath = run {
-        val primaryPrefix = "/storage/emulated/0/"
+        val primaryPrefix = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') + "/"
         val relDir = if (image.path.startsWith(primaryPrefix)) {
             image.path.removePrefix(primaryPrefix).substringBeforeLast('/', "")
+        } else if (image.path.startsWith("/storage/emulated/0/")) {
+            image.path.removePrefix("/storage/emulated/0/").substringBeforeLast('/', "")
         } else {
             ""
         }
@@ -777,9 +813,10 @@ private fun renderTextOverlays(target: Bitmap, overlays: List<TextOverlay>, crop
         val x = (overlay.x - crop.left) / crop.width() * target.width
         val y = (overlay.y - crop.top) / crop.height() * target.height
         val pxSize = (overlay.textSizeRatio / crop.width()) * target.width
+        val minPx = (target.width * 0.008f).coerceAtLeast(4f)
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = overlay.color
-            textSize = pxSize.coerceAtLeast(14f)
+            textSize = pxSize.coerceAtLeast(minPx)
             textAlign = Paint.Align.CENTER
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }

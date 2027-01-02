@@ -34,8 +34,10 @@ data class BrushStroke(
     val filled: Boolean = false
 )
 
+private val nextTextOverlayId = java.util.concurrent.atomic.AtomicLong(1L)
+
 data class TextOverlay(
-    val id: Long = System.currentTimeMillis() + (0..10000).random(),
+    val id: Long = nextTextOverlayId.getAndIncrement(),
     var text: String = "",
     var x: Float = 0.5f,
     var y: Float = 0.5f,
@@ -68,16 +70,19 @@ class EditorSession {
 
 class EditorCanvasView(context: Context) : View(context) {
     val session = EditorSession()
-    var tool = EditorTool.ADJUST; set(value) { field = value; invalidate() }
+    var tool = EditorTool.ADJUST; set(value) { if (field != value) { openTextEditId = null; field = value; invalidate() } }
     var brushRadius = .06f
     var brushColor = android.graphics.Color.RED
     var currentShapeType: ShapeType = ShapeType.RECTANGLE; set(value) { field = value; invalidate() }
     var shapeFilled: Boolean = false; set(value) { field = value; invalidate() }
     var effectStrength = 18; set(value) { if (field != value) { field = value; rebuildEffects() } }
     var erasing = false
-    var selectedTextId: Long? = null; set(value) { field = value; invalidate() }
+    var selectedTextId: Long? = null; set(value) { if (field != value) { openTextEditId = null; field = value; invalidate() } }
     var onTextSelected: ((TextOverlay?) -> Unit)? = null
     var onTextTransformed: ((TextOverlay) -> Unit)? = null
+    var onCropChanged: ((Boolean) -> Unit)? = null
+    private var lastErasePoint: BrushPoint? = null
+    private var eraseDirtyEffects = false
     private var isDraggingText = false
     private var draggedTextOverlay: TextOverlay? = null
     private var textGesture = TextGesture.NONE
@@ -167,9 +172,12 @@ class EditorCanvasView(context: Context) : View(context) {
         session.strokes.addAll(snapshot.strokes.map { it.copy(points = it.points.toMutableList()) })
         session.textOverlays.clear()
         session.textOverlays.addAll(snapshot.overlays.map { it.copy() })
-        if (session.textOverlays.none { it.id == selectedTextId }) {
+        val restoredSelected = session.textOverlays.find { it.id == selectedTextId }
+        if (restoredSelected == null) {
             selectedTextId = null
             onTextSelected?.invoke(null)
+        } else {
+            onTextSelected?.invoke(restoredSelected.copy())
         }
         rebuildComposite()
         rebuildEffects()
@@ -182,6 +190,7 @@ class EditorCanvasView(context: Context) : View(context) {
     private var isTwoFingerGesture = false
 
     fun resetZoom() {
+        openTextEditId = null
         userZoom = 1f
         userPanX = 0f
         userPanY = 0f
@@ -270,6 +279,9 @@ class EditorCanvasView(context: Context) : View(context) {
 
     fun clearBitmaps() {
         session.strokes.clear()
+        session.textOverlays.clear()
+        selectedTextId = null
+        openTextEditId = null
         undoHistory.clear()
         redoHistory.clear()
         eraserCursor = null
@@ -278,6 +290,7 @@ class EditorCanvasView(context: Context) : View(context) {
         composite?.takeIf { it !== bitmap }?.recycle(); composite = null
         bitmap = null
         notifyHistoryChanged()
+        onCropChanged?.invoke(hasCustomCrop())
     }
 
     var lockedAspect: Float? = null
@@ -285,6 +298,7 @@ class EditorCanvasView(context: Context) : View(context) {
     fun resetCrop() {
         lockedAspect = null
         session.crop.set(0f, 0f, 1f, 1f)
+        onCropChanged?.invoke(false)
         invalidate()
     }
 
@@ -319,6 +333,7 @@ class EditorCanvasView(context: Context) : View(context) {
         val top = (centerY - height / 2f).coerceIn(0f, (1f - height).coerceAtLeast(0f))
         session.crop.set(left, top, left + width, top + height)
         keepCropInBounds()
+        onCropChanged?.invoke(hasCustomCrop())
         invalidate()
     }
 
@@ -447,33 +462,51 @@ class EditorCanvasView(context: Context) : View(context) {
     }
 
     private fun drawStroke(canvas: Canvas, stroke: BrushStroke) {
+        val visW = visibleWidth().coerceAtLeast(1e-4f)
+        val visH = visibleHeight().coerceAtLeast(1e-4f)
+        val scaledWidth = (stroke.radius / visW) * destination.width()
         if (stroke.shape != ShapeType.NONE && stroke.points.size >= 2) {
             val p1 = stroke.points.first()
             val p2 = stroke.points.last()
-            val x1 = destination.left + (p1.x - visibleLeft()) / visibleWidth() * destination.width()
-            val y1 = destination.top + (p1.y - visibleTop()) / visibleHeight() * destination.height()
-            val x2 = destination.left + (p2.x - visibleLeft()) / visibleWidth() * destination.width()
-            val y2 = destination.top + (p2.y - visibleTop()) / visibleHeight() * destination.height()
-            val strokeWidth = stroke.radius * destination.width()
-            renderShape(canvas, stroke, x1, y1, x2, y2, strokeWidth)
+            val x1 = destination.left + (p1.x - visibleLeft()) / visW * destination.width()
+            val y1 = destination.top + (p1.y - visibleTop()) / visH * destination.height()
+            val x2 = destination.left + (p2.x - visibleLeft()) / visW * destination.width()
+            val y2 = destination.top + (p2.y - visibleTop()) / visH * destination.height()
+            renderShape(canvas, stroke, x1, y1, x2, y2, scaledWidth)
             return
         }
         val path = Path()
         stroke.points.forEachIndexed { index, point ->
-            val vx = destination.left + (point.x - visibleLeft()) / visibleWidth() * destination.width()
-            val vy = destination.top + (point.y - visibleTop()) / visibleHeight() * destination.height()
-            if (index == 0) path.moveTo(vx, vy) else path.lineTo(vx, vy)
+            val vx = destination.left + (point.x - visibleLeft()) / visW * destination.width()
+            val vy = destination.top + (point.y - visibleTop()) / visH * destination.height()
+            if (index == 0) {
+                path.moveTo(vx, vy)
+                if (stroke.points.size == 1) path.lineTo(vx + 0.1f, vy + 0.1f)
+            } else {
+                path.lineTo(vx, vy)
+            }
         }
         val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
-            strokeWidth = stroke.radius * destination.width()
+            strokeWidth = scaledWidth
             if (stroke.effect == BrushEffect.COLOR) {
                 color = stroke.color
             } else {
-                shader = BitmapShader(if (stroke.effect == BrushEffect.PIXELATE) pixelated ?: return else blurred ?: return,
-                    Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                val effectBmp = if (stroke.effect == BrushEffect.PIXELATE) pixelated ?: return else blurred ?: return
+                val srcRect = RectF(
+                    visibleLeft() * effectBmp.width,
+                    visibleTop() * effectBmp.height,
+                    (visibleLeft() + visW) * effectBmp.width,
+                    (visibleTop() + visH) * effectBmp.height,
+                )
+                val shaderMatrix = Matrix().apply {
+                    setRectToRect(srcRect, destination, Matrix.ScaleToFit.FILL)
+                }
+                shader = BitmapShader(effectBmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                    setLocalMatrix(shaderMatrix)
+                }
             }
         }
         canvas.drawPath(path, strokePaint)
@@ -502,15 +535,20 @@ class EditorCanvasView(context: Context) : View(context) {
         (destination.left + (point.x - visibleLeft()) / visibleWidth() * destination.width()) to
             (destination.top + (point.y - visibleTop()) / visibleHeight() * destination.height())
 
-    private fun viewToNorm(vx: Float, vy: Float): BrushPoint =
-        BrushPoint(
-            visibleLeft() + (vx - destination.left) / destination.width() * visibleWidth(),
-            visibleTop() + (vy - destination.top) / destination.height() * visibleHeight()
+    private fun viewToNorm(vx: Float, vy: Float): BrushPoint {
+        val dw = destination.width()
+        val dh = destination.height()
+        if (dw <= 1e-3f || dh <= 1e-3f) return BrushPoint(0.5f, 0.5f)
+        return BrushPoint(
+            visibleLeft() + (vx - destination.left) / dw * visibleWidth(),
+            visibleTop() + (vy - destination.top) / dh * visibleHeight()
         )
+    }
 
     private fun textOverlayPaint(overlay: TextOverlay): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = overlay.color
-        textSize = overlayPxSize(overlay).coerceAtLeast(14f)
+        val minPx = (destination.width() * 0.008f).coerceAtLeast(4f)
+        textSize = overlayPxSize(overlay).coerceAtLeast(minPx)
         textAlign = Paint.Align.CENTER
         typeface = android.graphics.Typeface.DEFAULT_BOLD
     }
@@ -645,13 +683,14 @@ class EditorCanvasView(context: Context) : View(context) {
     }
 
     fun addTextOverlay(text: String, color: Int, bgColor: Int, sizeRatio: Float): TextOverlay {
+        val scaledRatio = (sizeRatio * visibleWidth()).coerceIn(TEXT_SIZE_MIN * 0.25f, TEXT_SIZE_MAX)
         val overlay = TextOverlay(
             text = text,
             x = visibleLeft() + visibleWidth() / 2f,
             y = visibleTop() + visibleHeight() / 2f,
             color = color,
             bgColor = bgColor,
-            textSizeRatio = sizeRatio
+            textSizeRatio = scaledRatio
         )
         pushHistory()
         session.textOverlays.add(overlay)
@@ -690,6 +729,7 @@ class EditorCanvasView(context: Context) : View(context) {
     }
 
     fun clearTextOverlays() {
+        openTextEditId = null
         session.textOverlays.clear()
         selectedTextId = null
         invalidate()
@@ -722,8 +762,9 @@ class EditorCanvasView(context: Context) : View(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (tool != EditorTool.CROP && tool != EditorTool.PIXELATE && tool != EditorTool.BLUR &&
-            tool != EditorTool.DRAW && tool != EditorTool.SHAPE && tool != EditorTool.TEXT) return super.onTouchEvent(event)
+        if (tool != EditorTool.ADJUST && tool != EditorTool.CROP && tool != EditorTool.PIXELATE &&
+            tool != EditorTool.BLUR && tool != EditorTool.DRAW && tool != EditorTool.SHAPE && tool != EditorTool.TEXT
+        ) return super.onTouchEvent(event)
 
         gestureDetector.onTouchEvent(event)
 
@@ -873,12 +914,15 @@ class EditorCanvasView(context: Context) : View(context) {
                 )
             }
             MotionEvent.ACTION_MOVE -> activeStroke?.points?.add(point)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> activeStroke?.let {
+            MotionEvent.ACTION_UP -> activeStroke?.let {
                 pushHistory()
                 session.strokes.add(it)
                 notifyHistoryChanged()
             }.also {
                 activeStroke = null; rebuildComposite(); rebuildEffects()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                activeStroke = null
             }
         }
         invalidate()
@@ -909,7 +953,7 @@ class EditorCanvasView(context: Context) : View(context) {
                     stroke.points.add(point)
                 }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
                 val stroke = activeStroke
                 if (stroke != null && stroke.points.size >= 2) {
                     val p1 = stroke.points.first()
@@ -923,6 +967,9 @@ class EditorCanvasView(context: Context) : View(context) {
                 activeStroke = null
                 rebuildComposite()
             }
+            MotionEvent.ACTION_CANCEL -> {
+                activeStroke = null
+            }
         }
         invalidate()
     }
@@ -931,16 +978,38 @@ class EditorCanvasView(context: Context) : View(context) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 eraseGesturePushed = false
+                eraseDirtyEffects = false
+                lastErasePoint = point
                 eraserCursor = point
                 eraseAt(point)
             }
             MotionEvent.ACTION_MOVE -> {
                 eraserCursor = point
-                eraseAt(point)
+                val prev = lastErasePoint
+                if (prev != null && destination.width() > 1f) {
+                    val (x0, y0) = normToView(prev)
+                    val (x1, y1) = normToView(point)
+                    val distPx = hypot(x1 - x0, y1 - y0)
+                    val stepPx = (eraserRadiusPx() * 0.5f).coerceAtLeast(4f)
+                    val steps = (distPx / stepPx).toInt().coerceIn(1, 32)
+                    for (s in 1..steps) {
+                        val t = s.toFloat() / steps
+                        val interp = BrushPoint(prev.x + (point.x - prev.x) * t, prev.y + (point.y - prev.y) * t)
+                        eraseAt(interp)
+                    }
+                } else {
+                    eraseAt(point)
+                }
+                lastErasePoint = point
             }
             else -> {
                 eraserCursor = null
+                lastErasePoint = null
                 eraseGesturePushed = false
+                if (eraseDirtyEffects) {
+                    eraseDirtyEffects = false
+                    rebuildEffects()
+                }
                 invalidate()
             }
         }
@@ -951,6 +1020,7 @@ class EditorCanvasView(context: Context) : View(context) {
      * into the pieces that survive, shapes are removed as a whole when the eraser touches them.
      */
     private fun eraseAt(point: BrushPoint) {
+        if (destination.width() <= 1e-3f || destination.height() <= 1e-3f) return
         if (session.strokes.isEmpty() && session.textOverlays.isEmpty()) {
             invalidate()
             return
@@ -989,7 +1059,7 @@ class EditorCanvasView(context: Context) : View(context) {
                 session.textOverlays.removeAll { it.id in removedIds }
             }
             rebuildComposite()
-            rebuildEffects()
+            eraseDirtyEffects = true
             notifyHistoryChanged()
         }
         invalidate()
@@ -1003,17 +1073,18 @@ class EditorCanvasView(context: Context) : View(context) {
         cy: Float,
         radiusPx: Float
     ): List<BrushStroke>? {
+        val visW = visibleWidth().coerceAtLeast(1e-4f)
         if (stroke.shape != ShapeType.NONE) {
-            val threshold = radiusPx / destination.width() + stroke.radius * 0.5f
+            val threshold = (radiusPx / destination.width()) * visW + stroke.radius * 0.5f
             return if (isPointNearStrokeOrShape(point, stroke, threshold)) emptyList() else null
         }
-        return cutStrokeByCircle(stroke, cx, cy, radiusPx + stroke.radius * destination.width() * 0.5f)
+        val strokeHalfPx = (stroke.radius / visW) * destination.width() * 0.5f
+        return cutStrokeByCircle(stroke, cx, cy, radiusPx + strokeHalfPx)
     }
 
     /**
      * Splits a freehand stroke along the eraser circle. Points and segments outside the circle are
-     * kept as separate strokes, the covered part is dropped, so the eraser erases where it passes
-     * and not the whole stroke.
+     * kept as separate strokes, the covered part is dropped, and degenerate sub-pixel dots are pruned.
      */
     private fun cutStrokeByCircle(
         stroke: BrushStroke,
@@ -1036,7 +1107,18 @@ class EditorCanvasView(context: Context) : View(context) {
         val pieces = ArrayList<MutableList<BrushPoint>>()
         var current: MutableList<BrushPoint>? = null
         fun closePiece() {
-            current?.let { if (it.isNotEmpty()) pieces.add(it) }
+            current?.let { piece ->
+                if (piece.size >= 2) {
+                    var lenPx = 0f
+                    for (k in 0 until piece.size - 1) {
+                        val p0 = normToView(piece[k])
+                        val p1 = normToView(piece[k + 1])
+                        lenPx += hypot(p1.first - p0.first, p1.second - p0.second)
+                        if (lenPx >= 1.5f) break
+                    }
+                    if (lenPx >= 1.5f) pieces.add(piece)
+                }
+            }
             current = null
         }
         for (i in 0 until pts.size - 1) {
@@ -1065,7 +1147,7 @@ class EditorCanvasView(context: Context) : View(context) {
                     val sq = kotlin.math.sqrt(disc)
                     t0 = (-qb - sq) / (2f * qa)
                     t1 = (-qb + sq) / (2f * qa)
-                    hasCross = t1 > 0f && t0 < 1f
+                    hasCross = t0 < t1 && t1 > 0f && t0 < 1f
                 }
             }
             if (!inA && !inB && !hasCross) {
@@ -1076,21 +1158,29 @@ class EditorCanvasView(context: Context) : View(context) {
             modified = true
             fun pointAt(t: Float): BrushPoint = viewToNorm(a.first + dx * t, a.second + dy * t)
             if (!inA) {
-                if (current == null) current = mutableListOf(pts[i])
-                current!!.add(pointAt(t0.coerceIn(0f, 1f)))
+                val clampedT0 = t0.coerceIn(0f, 1f)
+                if (clampedT0 > 1e-3f) {
+                    if (current == null) current = mutableListOf(pts[i])
+                    current!!.add(pointAt(clampedT0))
+                }
                 closePiece()
             } else {
                 closePiece()
             }
             if (!inB) {
-                current = mutableListOf(pointAt(t1.coerceIn(0f, 1f)), pts[i + 1])
+                val clampedT1 = t1.coerceIn(0f, 1f)
+                if (1f - clampedT1 > 1e-3f) {
+                    current = mutableListOf(pointAt(clampedT1), pts[i + 1])
+                } else {
+                    closePiece()
+                }
             } else {
                 closePiece()
             }
         }
         closePiece()
         if (!modified) return null
-        return pieces.filter { it.size >= 2 }.map { stroke.copy(points = it) }
+        return pieces.map { stroke.copy(points = it) }
     }
 
     private fun handleTextTouch(event: MotionEvent, point: BrushPoint) {
@@ -1213,6 +1303,7 @@ class EditorCanvasView(context: Context) : View(context) {
     private fun handleCropTouch(event: MotionEvent, point: BrushPoint, canvasX: Float, canvasY: Float) {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
+                openTextEditId = null
                 val cropRect = cropViewRect()
                 val cornersPx = listOf(
                     cropRect.left to cropRect.top,
@@ -1314,10 +1405,12 @@ class EditorCanvasView(context: Context) : View(context) {
                     keepCropInBounds()
                 }
                 lastCropPoint = point
+                onCropChanged?.invoke(hasCustomCrop())
                 invalidate()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 cropHandle = -1
+                onCropChanged?.invoke(hasCustomCrop())
             }
         }
     }

@@ -1055,7 +1055,7 @@
     <string name="settings_vault_backup_password_desc">Bu Kasa yedeğini şifrelemek için güçlü bir parola seçin. Unutursanız yedek kurtarılamaz.</string>
     <string name="settings_vault_backup_password_label">Parola</string>
     <string name="settings_vault_backup_password_confirm_label">Parolayı doğrula</string>
-    <string name="settings_vault_backup_password_too_short">En az 6 karakter kullanın</string>
+    <string name="settings_vault_backup_password_too_short">En az 8 karakter kullanın</string>
     <string name="settings_vault_backup_password_mismatch">Parolalar eşleşmiyor</string>
     <string name="settings_vault_backup_unlock_title">Kasa yedeğinin kilidini aç</string>
     <string name="settings_vault_backup_unlock_desc">Bu Kasa arşivini şifrelemek için kullanılan parolayı girin. İçe aktarılan öğeler Kasanızla birleştirilir ve yinelenenler atlanır.</string>

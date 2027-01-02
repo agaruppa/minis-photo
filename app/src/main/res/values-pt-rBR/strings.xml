@@ -1078,7 +1078,7 @@
     <string name="settings_vault_backup_password_desc">Escolha uma senha forte para criptografar este backup do cofre. Se esquecê-la, o backup não poderá ser recuperado.</string>
     <string name="settings_vault_backup_password_label">Senha</string>
     <string name="settings_vault_backup_password_confirm_label">Confirmar senha</string>
-    <string name="settings_vault_backup_password_too_short">Use pelo menos 6 caracteres</string>
+    <string name="settings_vault_backup_password_too_short">Use pelo menos 8 caracteres</string>
     <string name="settings_vault_backup_password_mismatch">As senhas não coincidem</string>
     <string name="settings_vault_backup_unlock_title">Desbloquear o backup do cofre</string>
     <string name="settings_vault_backup_unlock_desc">Digite a senha usada para criptografar este arquivo do cofre. Os itens importados são mesclados ao seu cofre e as duplicatas são ignoradas.</string>

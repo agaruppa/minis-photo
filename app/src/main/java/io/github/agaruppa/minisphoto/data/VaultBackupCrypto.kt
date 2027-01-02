@@ -26,7 +26,7 @@ private val VAULT_ARCHIVE_MAGIC = byteArrayOf(
     '1'.code.toByte(),
 )
 private const val VAULT_ARCHIVE_VERSION: Byte = 1
-private const val VAULT_KDF_ITERATIONS = 200_000
+private const val VAULT_KDF_ITERATIONS = 600_000
 private const val VAULT_SALT_BYTES = 16
 private const val VAULT_NONCE_BYTES = 12
 private const val VAULT_GCM_TAG_BITS = 128
@@ -266,6 +266,10 @@ class ChunkedGcmInputStream(
         while (!reachedFinal) {
             readNextChunk()
         }
+        val trailing = input.read()
+        if (trailing != -1) {
+            throw VaultInvalidArchiveException("Unexpected trailing data after end of vault backup")
+        }
     }
 
     override fun close() {
@@ -296,6 +300,9 @@ class ChunkedGcmInputStream(
         if (cipherLen < VAULT_GCM_TAG_BYTES || cipherLen > maxCipherLen) {
             throw VaultInvalidArchiveException("Corrupt vault chunk length: $cipherLen")
         }
+        if (!isFinal && cipherLen == VAULT_GCM_TAG_BYTES) {
+            throw VaultInvalidArchiveException("Unexpected empty non-final vault chunk")
+        }
         val cipherBytes = ByteArray(cipherLen)
         try {
             input.readFully(cipherBytes)
@@ -317,6 +324,7 @@ class ChunkedGcmInputStream(
                 throw VaultInvalidArchiveException("Vault backup is corrupted or tampered with", err)
             }
         }
+        plainChunk.fill(0)
         plainChunk = decrypted
         plainPos = 0
         chunkIndex++

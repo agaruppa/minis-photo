@@ -38,6 +38,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +78,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 
 data class BackupSettingsActions(
@@ -140,6 +142,13 @@ internal fun rememberBackupSettingsController(
     var pendingVaultImportUri by remember { mutableStateOf<Uri?>(null) }
     var vaultImportPasswordError by remember { mutableStateOf<String?>(null) }
     var vaultBackupProgress by remember { mutableStateOf<VaultBackupUiProgress?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            pendingVaultExportPassword?.fill('\u0000')
+            pendingVaultExportPassword = null
+        }
+    }
 
     LaunchedEffect(actions.lockedAuthorized) {
         if (actions.lockedAuthorized && pendingVaultExportAfterAuth) {
@@ -339,9 +348,9 @@ internal fun rememberBackupSettingsController(
         var password by remember { mutableStateOf("") }
         var confirmPassword by remember { mutableStateOf("") }
         var showPassword by remember { mutableStateOf(false) }
-        val tooShort = password.isNotEmpty() && password.length < 6
+        val tooShort = password.isNotEmpty() && password.length < 8
         val mismatch = confirmPassword.isNotEmpty() && password != confirmPassword
-        val canSubmit = password.length >= 6 && password == confirmPassword
+        val canSubmit = password.length >= 8 && password == confirmPassword
         AlertDialog(
             onDismissRequest = { showVaultExportPasswordDialog = false },
             title = { Text(stringResource(R.string.settings_vault_backup_password_title)) },
@@ -819,246 +828,173 @@ internal fun BackupAndRestoreCard(
     val lastBackupFormatted = remember(settings.lastAutoBackupTimestamp) {
         formatBackupTimestamp(settings.lastAutoBackupTimestamp)
     }
+    var showFrequencySheet by remember { mutableStateOf(false) }
+    var showRetentionSheet by remember { mutableStateOf(false) }
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val freqLabel = stringResource(
+        when (settings.autoBackupFrequency) {
+            AutoBackupFrequency.ON_CHANGE -> R.string.settings_auto_backup_freq_on_change
+            AutoBackupFrequency.DAILY -> R.string.settings_auto_backup_freq_daily
+            AutoBackupFrequency.WEEKLY -> R.string.settings_auto_backup_freq_weekly
+        }
+    )
+    val freqDesc = stringResource(
+        when (settings.autoBackupFrequency) {
+            AutoBackupFrequency.ON_CHANGE -> R.string.settings_auto_backup_freq_on_change_desc
+            AutoBackupFrequency.DAILY -> R.string.settings_auto_backup_freq_daily_desc
+            AutoBackupFrequency.WEEKLY -> R.string.settings_auto_backup_freq_weekly_desc
+        }
+    )
+    val retentionLabel = if (settings.autoBackupRetention <= 1) {
+        stringResource(R.string.settings_auto_backup_keep_latest)
+    } else {
+        "${settings.autoBackupRetention}"
+    }
+    val retentionDesc = if (settings.autoBackupRetention <= 1) {
+        stringResource(R.string.settings_auto_backup_keep_latest_desc)
+    } else {
+        stringResource(R.string.settings_auto_backup_keep_copies_desc, settings.autoBackupRetention)
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader(stringResource(R.string.settings_backup_title))
+        Text(
+            text = stringResource(R.string.settings_backup_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        SettingsAction(
+            title = stringResource(R.string.settings_backup_export),
+            enabled = !busy,
+            onClick = controller.launchExportJson,
+        )
+        SettingsAction(
+            title = stringResource(R.string.settings_backup_import),
+            enabled = !busy,
+            onClick = controller.launchImportJson,
+        )
+
+        SettingsToggle(
+            title = stringResource(R.string.settings_auto_backup_title),
+            subtitle = stringResource(R.string.settings_auto_backup_desc),
+            checked = settings.autoBackupEnabled && hasFolderPermission,
+            enabled = !busy,
+            onCheckedChange = { enabled ->
+                if (enabled) {
+                    if (!hasFolderPermission) {
+                        controller.launchPickFolder()
+                    } else {
+                        preferences.setAutoBackupEnabled(true)
+                        AutoBackupScheduler.scheduleFromSettings(context)
+                        controller.runBackupNow()
+                    }
+                } else {
+                    preferences.setAutoBackupEnabled(false)
+                    AutoBackupScheduler.cancel(context)
+                }
+            },
+        )
+
+        SettingsAction(
+            title = stringResource(R.string.settings_auto_backup_folder),
+            value = when {
+                !hasFolderUri -> stringResource(R.string.settings_auto_backup_folder_none)
+                !hasFolderPermission -> stringResource(R.string.settings_auto_backup_folder_expired)
+                else -> settings.autoBackupFolderLabel.ifBlank { settings.autoBackupTreeUri }
+            },
+            destructive = hasFolderUri && !hasFolderPermission,
+            enabled = !busy,
+            onClick = controller.launchPickFolder,
+        )
+
+        if (hasFolderPermission) {
+            SettingsAction(
+                title = stringResource(R.string.settings_auto_backup_frequency),
+                value = freqLabel,
+                subtitle = freqDesc,
+                enabled = !busy,
+                onClick = { showFrequencySheet = true },
+            )
+            SettingsAction(
+                title = stringResource(R.string.settings_auto_backup_retention),
+                value = retentionLabel,
+                subtitle = retentionDesc,
+                enabled = !busy,
+                onClick = { showRetentionSheet = true },
+            )
+            if (lastBackupFormatted.isNotEmpty()) {
                 Text(
-                    text = stringResource(R.string.settings_backup_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = stringResource(R.string.settings_backup_desc),
+                    text = stringResource(R.string.settings_auto_backup_last, lastBackupFormatted),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Button(
-                    onClick = controller.launchExportJson,
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Outlined.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.settings_backup_export))
-                }
-                OutlinedButton(
-                    onClick = controller.launchImportJson,
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.settings_backup_import))
-                }
+            if (settings.lastAutoBackupError.isNotBlank()) {
+                Text(
+                    text = settings.lastAutoBackupError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
             }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_auto_backup_title),
-                subtitle = stringResource(R.string.settings_auto_backup_desc),
-                checked = settings.autoBackupEnabled && hasFolderPermission,
-                onCheckedChange = { enabled ->
-                    if (enabled) {
-                        if (!hasFolderPermission) {
-                            controller.launchPickFolder()
-                        } else {
-                            preferences.setAutoBackupEnabled(true)
-                            AutoBackupScheduler.scheduleFromSettings(context)
-                            controller.runBackupNow()
-                        }
-                    } else {
-                        preferences.setAutoBackupEnabled(false)
-                        AutoBackupScheduler.cancel(context)
-                    }
-                }
+            SettingsAction(
+                title = stringResource(R.string.settings_auto_backup_now),
+                enabled = !busy,
+                onClick = controller.runBackupNow,
             )
+            SettingsAction(
+                title = stringResource(R.string.settings_auto_backup_restore_latest),
+                enabled = !busy,
+                onClick = controller.restoreLatestFromFolder,
+            )
+        }
+    }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(enabled = !busy) { controller.launchPickFolder() }
-                    .padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.Outlined.FolderOpen,
-                        contentDescription = null,
-                        tint = if (hasFolderUri && !hasFolderPermission) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = stringResource(R.string.settings_auto_backup_folder),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            text = when {
-                                !hasFolderUri -> stringResource(R.string.settings_auto_backup_folder_none)
-                                !hasFolderPermission -> stringResource(R.string.settings_auto_backup_folder_expired)
-                                else -> settings.autoBackupFolderLabel.ifBlank { settings.autoBackupTreeUri }
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (hasFolderUri && !hasFolderPermission) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
-                }
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowForwardIos,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp),
+    if (showFrequencySheet) {
+        MinisPickerBottomSheet(
+            title = stringResource(R.string.settings_auto_backup_frequency),
+            onDismiss = { showFrequencySheet = false },
+        ) {
+            listOf(
+                Triple(AutoBackupFrequency.ON_CHANGE, R.string.settings_auto_backup_freq_on_change, R.string.settings_auto_backup_freq_on_change_desc),
+                Triple(AutoBackupFrequency.DAILY, R.string.settings_auto_backup_freq_daily, R.string.settings_auto_backup_freq_daily_desc),
+                Triple(AutoBackupFrequency.WEEKLY, R.string.settings_auto_backup_freq_weekly, R.string.settings_auto_backup_freq_weekly_desc),
+            ).forEach { (freq, labelRes, descRes) ->
+                PickerOptionRow(
+                    label = stringResource(labelRes),
+                    description = stringResource(descRes),
+                    selected = settings.autoBackupFrequency == freq,
+                    onClick = {
+                        preferences.setAutoBackupFrequency(freq)
+                        AutoBackupScheduler.scheduleFromSettings(context)
+                        showFrequencySheet = false
+                    },
                 )
             }
+        }
+    }
 
-            if (hasFolderPermission) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = stringResource(R.string.settings_auto_backup_frequency),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        listOf(
-                            AutoBackupFrequency.ON_CHANGE to R.string.settings_auto_backup_freq_on_change,
-                            AutoBackupFrequency.DAILY to R.string.settings_auto_backup_freq_daily,
-                            AutoBackupFrequency.WEEKLY to R.string.settings_auto_backup_freq_weekly,
-                        ).forEach { (freq, labelRes) ->
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.autoBackupFrequency == freq,
-                                onClick = {
-                                    preferences.setAutoBackupFrequency(freq)
-                                    AutoBackupScheduler.scheduleFromSettings(context)
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(labelRes),
-                                        modifier = Modifier.fillMaxWidth(),
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                    )
-                                },
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(
-                            when (settings.autoBackupFrequency) {
-                                AutoBackupFrequency.ON_CHANGE -> R.string.settings_auto_backup_freq_on_change_desc
-                                AutoBackupFrequency.DAILY -> R.string.settings_auto_backup_freq_daily_desc
-                                AutoBackupFrequency.WEEKLY -> R.string.settings_auto_backup_freq_weekly_desc
-                            }
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = stringResource(R.string.settings_auto_backup_retention),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        listOf(1, 3, 5, 10).forEach { count ->
-                            MinisFilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = settings.autoBackupRetention == count,
-                                onClick = { preferences.setAutoBackupRetention(count) },
-                                label = {
-                                    Text(
-                                        text = if (count == 1) {
-                                            stringResource(R.string.settings_auto_backup_keep_latest)
-                                        } else {
-                                            "$count"
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                    )
-                                },
-                            )
-                        }
-                    }
-                    Text(
-                        text = if (settings.autoBackupRetention <= 1) {
-                            stringResource(R.string.settings_auto_backup_keep_latest_desc)
-                        } else {
-                            stringResource(R.string.settings_auto_backup_keep_copies_desc, settings.autoBackupRetention)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                if (lastBackupFormatted.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.settings_auto_backup_last, lastBackupFormatted),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (settings.lastAutoBackupError.isNotBlank()) {
-                    Text(
-                        text = settings.lastAutoBackupError,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = controller.runBackupNow,
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.settings_auto_backup_now))
-                    }
-                    OutlinedButton(
-                        onClick = controller.restoreLatestFromFolder,
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.settings_auto_backup_restore_latest))
-                    }
-                }
+    if (showRetentionSheet) {
+        MinisPickerBottomSheet(
+            title = stringResource(R.string.settings_auto_backup_retention),
+            onDismiss = { showRetentionSheet = false },
+        ) {
+            listOf(1, 3, 5, 10).forEach { count ->
+                PickerOptionRow(
+                    label = if (count == 1) stringResource(R.string.settings_auto_backup_keep_latest) else "$count",
+                    description = if (count == 1) {
+                        stringResource(R.string.settings_auto_backup_keep_latest_desc)
+                    } else {
+                        stringResource(R.string.settings_auto_backup_keep_copies_desc, count)
+                    },
+                    selected = settings.autoBackupRetention == count,
+                    onClick = {
+                        preferences.setAutoBackupRetention(count)
+                        showRetentionSheet = false
+                    },
+                )
             }
         }
     }
@@ -1077,66 +1013,34 @@ internal fun EncryptedVaultBackupCard(
         android.text.format.Formatter.formatShortFileSize(context, controller.actions.vaultTotalBytes)
     }
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    Icons.Outlined.Lock,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = stringResource(R.string.settings_vault_backup_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Text(
-                text = stringResource(R.string.settings_vault_backup_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = when {
-                    vaultLocked -> stringResource(R.string.empty_locked_locked_state)
-                    vaultCount > 0 -> stringResource(R.string.settings_vault_backup_status, vaultCount, formattedVaultSize)
-                    else -> stringResource(R.string.settings_vault_backup_empty)
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Button(
-                    onClick = controller.requestExportVault,
-                    enabled = !busy && (vaultLocked || vaultCount > 0),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Outlined.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.settings_vault_backup_export))
-                }
-                OutlinedButton(
-                    onClick = controller.launchImportVault,
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.settings_vault_backup_import))
-                }
-            }
-        }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader(stringResource(R.string.settings_vault_backup_title))
+        Text(
+            text = stringResource(R.string.settings_vault_backup_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 4.dp),
+        )
+        Text(
+            text = when {
+                vaultLocked -> stringResource(R.string.empty_locked_locked_state)
+                vaultCount > 0 -> stringResource(R.string.settings_vault_backup_status, vaultCount, formattedVaultSize)
+                else -> stringResource(R.string.settings_vault_backup_empty)
+            },
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 4.dp),
+        )
+        SettingsAction(
+            title = stringResource(R.string.settings_vault_backup_export),
+            enabled = !busy && (vaultLocked || vaultCount > 0),
+            onClick = controller.requestExportVault,
+        )
+        SettingsAction(
+            title = stringResource(R.string.settings_vault_backup_import),
+            enabled = !busy,
+            onClick = controller.launchImportVault,
+        )
     }
 }
 
@@ -1144,6 +1048,6 @@ private fun formatBackupTimestamp(epochMs: Long): String {
     if (epochMs <= 0L) return ""
     return runCatching {
         val zdt = Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault())
-        zdt.format(DateTimeFormatter.ofPattern("MMM d, yyyy · HH:mm", Locale.getDefault()))
+        zdt.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(Locale.getDefault()))
     }.getOrDefault("")
 }

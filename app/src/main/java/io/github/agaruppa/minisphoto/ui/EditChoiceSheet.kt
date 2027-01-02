@@ -115,19 +115,11 @@ fun resolveEditorLabel(context: Context, componentString: String): String? {
 }
 
 private fun resolveExternalEditorUri(context: Context, image: MediaImage): android.net.Uri {
-    val needsFileProvider = image.uri.scheme == "file" ||
-        image.path.startsWith(context.filesDir.absolutePath)
-    if (needsFileProvider && image.path.isNotBlank()) {
-        val file = File(image.path)
-        if (file.exists()) {
-            return runCatching {
-                androidx.core.content.FileProvider.getUriForFile(
-                    context,
-                    "${context.packageName}.fileprovider",
-                    file,
-                )
-            }.getOrDefault(image.uri)
-        }
+    val isPrivateOrFile = image.uri.scheme == "file" ||
+        image.path.startsWith(context.filesDir.absolutePath) ||
+        image.path.startsWith(context.cacheDir.absolutePath)
+    if (isPrivateOrFile) {
+        return getShareUri(context, image)
     }
     return image.uri
 }
