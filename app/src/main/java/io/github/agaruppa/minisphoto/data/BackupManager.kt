@@ -407,11 +407,11 @@ object BackupManager {
         put("excludedFolders", JSONArray(library.excludedFolders.sorted()))
         put("includedFolders", JSONArray(library.includedFolders.sorted()))
         put("folderFilterMode", library.folderFilterMode.name)
-        put("pinnedAlbums", serializeAlbumRefs(library.pinnedAlbums, albumsById))
+        put("pinnedAlbums", serializeAlbumRefs(library.pinnedAlbums.sorted(), albumsById))
         put("albumOrder", serializeAlbumRefs(library.albumOrder, albumsById))
 
         val coversArr = JSONArray()
-        for ((albumId, mediaId) in library.albumCovers) {
+        for ((albumId, mediaId) in library.albumCovers.toSortedMap()) {
             val album = albumsById[albumId]
             val media = imagesById[mediaId]
             coversArr.put(JSONObject().apply {
@@ -427,7 +427,7 @@ object BackupManager {
         put("albumCovers", coversArr)
 
         val overridesArr = JSONArray()
-        for ((albumId, sort) in library.albumMediaSortOverrides) {
+        for ((albumId, sort) in library.albumMediaSortOverrides.toSortedMap()) {
             val album = albumsById[albumId]
             overridesArr.put(JSONObject().apply {
                 put("albumId", albumId)
@@ -439,7 +439,7 @@ object BackupManager {
         put("albumMediaSortOverrides", overridesArr)
 
         val groupsArr = JSONArray()
-        for (group in library.albumGroups) {
+        for (group in library.albumGroups.sortedBy { it.id }) {
             val coverMedia = group.coverMediaId?.let { imagesById[it] }
             groupsArr.put(JSONObject().apply {
                 put("id", group.id)
@@ -456,7 +456,7 @@ object BackupManager {
         put("albumGroups", groupsArr)
 
         val titlesArr = JSONArray()
-        for ((mediaId, title) in customTitles) {
+        for ((mediaId, title) in customTitles.toSortedMap()) {
             val clean = title.trim()
             if (clean.isEmpty()) continue
             val media = imagesById[mediaId]
@@ -706,7 +706,8 @@ object BackupManager {
                         relativePath = toRelativeStoragePath(ancestorPath),
                     )
                 }
-            } else if (img.bucketId !in seen) {
+            }
+            if (img.bucketId !in seen) {
                 val dirPath = img.path.substringBeforeLast('/', "")
                 seen[img.bucketId] = AlbumLookupEntry(
                     id = img.bucketId,

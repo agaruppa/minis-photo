@@ -1133,8 +1133,10 @@ fun AlbumsGrid(
     }
 
     val effectiveOrder = remember(rawAlbums, customOrder) {
-        customOrder.filter { id -> rawAlbums.any { it.id == id } } +
-            rawAlbums.map { it.id }.filterNot(customOrder::contains)
+        val rawIds = rawAlbums.mapTo(HashSet(rawAlbums.size * 2)) { it.id }
+        val customSet = customOrder.toHashSet()
+        customOrder.filter { it in rawIds } +
+            rawAlbums.mapNotNull { album -> album.id.takeIf { it !in customSet } }
     }
     val currentEffectiveOrder by rememberUpdatedState(effectiveOrder)
     val currentOnOrderChanged by rememberUpdatedState(onOrderChanged)
@@ -1186,7 +1188,8 @@ fun AlbumsGrid(
             val matchingGroups = if (isRoot) {
                 albumGroups.mapNotNull { g ->
                     if (!g.name.contains(trimmedQuery, ignoreCase = true)) return@mapNotNull null
-                    val members = categorizedAlbums.filter { it.id in g.albumIds }
+                    val memberIdSet = g.albumIds.toHashSet()
+                    val members = categorizedAlbums.filter { it.id in memberIdSet }
                     if (members.isEmpty()) return@mapNotNull null
                     AlbumDisplayItem.ManualGroup(g, members, members.flatMap { it.images })
                 }
@@ -1201,7 +1204,8 @@ fun AlbumsGrid(
             } else emptySet()
             val manualGroupEntries = if (isRoot) {
                 albumGroups.mapNotNull { group ->
-                    val members = categorizedAlbums.filter { it.id in group.albumIds }
+                    val memberIdSet = group.albumIds.toHashSet()
+                    val members = categorizedAlbums.filter { it.id in memberIdSet }
                     if (members.isEmpty()) null
                     else AlbumDisplayItem.ManualGroup(
                         group = group,
@@ -2157,7 +2161,7 @@ fun AlbumsGrid(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            val sizeLabel = formatAlbumSizeBytes(album.images.sumOf { it.sizeBytes })
+                            val sizeLabel = formatAlbumSizeBytes(album.images.sumOf { it.sizeBytes + (it.pairedRaw?.sizeBytes ?: 0L) })
                             Text(
                                 text = "${stringResource(R.string.album_items_count, album.images.size)} · $sizeLabel",
                                 style = MaterialTheme.typography.bodyMedium,

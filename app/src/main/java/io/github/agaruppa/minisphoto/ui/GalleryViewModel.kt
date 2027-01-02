@@ -59,7 +59,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     private val albumRepository = AlbumRepository(application)
     private val settingsPreferences = SettingsPreferences(application)
     private val preferences = application.getSharedPreferences("gallery", 0)
-    private val _uiState = MutableStateFlow(GalleryUiState(images = repository.loadSnapshot(), trashed = trashRepository.trashedMedia.value))
+    private val _uiState = MutableStateFlow(GalleryUiState(loading = true, trashed = trashRepository.trashedMedia.value))
     val uiState: StateFlow<GalleryUiState> = _uiState.asStateFlow()
     private val _favorites = MutableStateFlow(
         preferences.getStringSet("favorites", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
@@ -87,6 +87,12 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     init {
         FolderOpsRefreshSignal.register(folderOpsRefreshListener)
         viewModelScope.launch(Dispatchers.IO) {
+            val snap = repository.loadSnapshot()
+            if (snap.isNotEmpty()) {
+                _uiState.update { state ->
+                    if (state.images.isEmpty()) state.copy(images = snap) else state
+                }
+            }
             vaultRepository.loadVaultItems()
         }
         viewModelScope.launch {
@@ -478,41 +484,43 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         autoBackupDebounceJob?.cancel()
         autoBackupDirty = false
         val app = getApplication<Application>()
-        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-            val currentSettings = settingsPreferences.state.value
-            if (!currentSettings.autoBackupEnabled || currentSettings.autoBackupTreeUri.isBlank()) return@launch
-            val built = io.github.agaruppa.minisphoto.data.BackupManager.buildBackup(
-                settings = currentSettings,
-                library = libraryPreferences.state.value,
-                customTitles = libraryPreferences.getAllCustomTitles(),
-                favorites = _favorites.value,
-                images = _uiState.value.images,
-            )
-            val writeResult = io.github.agaruppa.minisphoto.data.AutoBackupManager.writeBackupToFolder(
-                context = app,
-                treeUriString = currentSettings.autoBackupTreeUri,
-                json = built.json,
-                retentionCount = currentSettings.autoBackupRetention,
-                contentHash = built.contentHash,
-                previousHash = currentSettings.lastAutoBackupHash,
-                skipIfUnchanged = true,
-            )
-            writeResult
-                .onSuccess { outcome ->
-                    val timestamp = if (outcome.skippedUnchanged && currentSettings.lastAutoBackupTimestamp > 0L) {
-                        currentSettings.lastAutoBackupTimestamp
-                    } else {
-                        System.currentTimeMillis()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
+            runCatching {
+                val currentSettings = settingsPreferences.state.value
+                if (!currentSettings.autoBackupEnabled || currentSettings.autoBackupTreeUri.isBlank()) return@launch
+                val built = io.github.agaruppa.minisphoto.data.BackupManager.buildBackup(
+                    settings = currentSettings,
+                    library = libraryPreferences.state.value,
+                    customTitles = libraryPreferences.getAllCustomTitles(),
+                    favorites = _favorites.value,
+                    images = _uiState.value.images,
+                )
+                val writeResult = io.github.agaruppa.minisphoto.data.AutoBackupManager.writeBackupToFolder(
+                    context = app,
+                    treeUriString = currentSettings.autoBackupTreeUri,
+                    json = built.json,
+                    retentionCount = currentSettings.autoBackupRetention,
+                    contentHash = built.contentHash,
+                    previousHash = currentSettings.lastAutoBackupHash,
+                    skipIfUnchanged = true,
+                )
+                writeResult
+                    .onSuccess { outcome ->
+                        val timestamp = if (outcome.skippedUnchanged && currentSettings.lastAutoBackupTimestamp > 0L) {
+                            currentSettings.lastAutoBackupTimestamp
+                        } else {
+                            System.currentTimeMillis()
+                        }
+                        settingsPreferences.recordAutoBackupSuccess(
+                            timestamp = timestamp,
+                            contentHash = built.contentHash,
+                        )
                     }
-                    settingsPreferences.recordAutoBackupSuccess(
-                        timestamp = timestamp,
-                        contentHash = built.contentHash,
-                    )
-                }
-                .onFailure { err ->
-                    val failures = settingsPreferences.recordAutoBackupFailure(err.message ?: "Backup failed")
-                    io.github.agaruppa.minisphoto.data.AutoBackupManager.notifyFailureIfNeeded(app, failures)
-                }
+                    .onFailure { err ->
+                        val failures = settingsPreferences.recordAutoBackupFailure(err.message ?: "Backup failed")
+                        io.github.agaruppa.minisphoto.data.AutoBackupManager.notifyFailureIfNeeded(app, failures)
+                    }
+            }
         }
     }
 
@@ -545,40 +553,38 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                             }
                         }
                     }
-                }
-                lastObserverEventMs = android.os.SystemClock.elapsedRealtime()
-                // Never cancel an active drain job mid-flight: canceling after clearing
-                // pendingChangedUris drops earlier URIs during rapid multi-file downloads.
-                if (liveReloadJob?.isActive == true) return
-                liveReloadJob = viewModelScope.launch {
-                    try {
-                        while (true) {
-                            val burstStart = android.os.SystemClock.elapsedRealtime()
+                    lastObserverEventMs = android.os.SystemClock.elapsedRealtime()
+                    if (liveReloadJob?.isActive == true) return
+                    liveReloadJob = viewModelScope.launch {
+                        try {
                             while (true) {
-                                val now = android.os.SystemClock.elapsedRealtime()
-                                val quietElapsed = now - lastObserverEventMs
-                                val totalElapsed = now - burstStart
-                                if (quietElapsed >= 250L || totalElapsed >= 1_000L) break
-                                delay((250L - quietElapsed).coerceIn(25L, 250L))
+                                val burstStart = android.os.SystemClock.elapsedRealtime()
+                                while (true) {
+                                    val now = android.os.SystemClock.elapsedRealtime()
+                                    val quietElapsed = now - lastObserverEventMs
+                                    val totalElapsed = now - burstStart
+                                    if (quietElapsed >= 250L || totalElapsed >= 1_000L) break
+                                    delay((250L - quietElapsed).coerceIn(25L, 250L))
+                                }
+                                val (batch, needsFullCheck) = synchronized(pendingChangedUris) {
+                                    val copy = pendingChangedUris.toList()
+                                    pendingChangedUris.clear()
+                                    val full = observerFullCheckNeeded
+                                    observerFullCheckNeeded = false
+                                    copy to full
+                                }
+                                if (batch.isEmpty() && !needsFullCheck) break
+                                if (batch.isNotEmpty() && batch.size <= 200) {
+                                    applyIncrementalMediaChanges(batch)
+                                }
+                                if (needsFullCheck || batch.size > 200) {
+                                    checkForChanges()
+                                }
                             }
-                            val (batch, needsFullCheck) = synchronized(pendingChangedUris) {
-                                val copy = pendingChangedUris.toList()
-                                pendingChangedUris.clear()
-                                val full = observerFullCheckNeeded
-                                observerFullCheckNeeded = false
-                                copy to full
-                            }
-                            if (batch.isEmpty() && !needsFullCheck) break
-                            if (batch.isNotEmpty() && batch.size <= 200) {
-                                applyIncrementalMediaChanges(batch)
-                            }
-                            if (needsFullCheck || batch.size > 200) {
-                                checkForChanges()
-                            }
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            android.util.Log.w("GalleryViewModel", "live observer drain failed", e)
                         }
-                    } catch (e: Exception) {
-                        if (e is kotlinx.coroutines.CancellationException) throw e
-                        android.util.Log.w("GalleryViewModel", "live observer drain failed", e)
                     }
                 }
             }
@@ -593,28 +599,32 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
             val resolver = getApplication<Application>().contentResolver
-            val volumes = if (android.os.Build.VERSION.SDK_INT >= 29) {
-                val detected = runCatching { MediaStore.getExternalVolumeNames(getApplication()) }
-                    .getOrNull()
-                    ?.filter { it.isNotBlank() }
-                    .orEmpty()
-                (detected + MediaStore.VOLUME_EXTERNAL).toSet()
-            } else {
-                setOf(MediaStore.VOLUME_EXTERNAL)
-            }
-            for (volume in volumes) {
-                if (android.os.Build.VERSION.SDK_INT >= 29) {
-                    resolver.registerContentObserver(MediaStore.Images.Media.getContentUri(volume), true, observer)
-                    resolver.registerContentObserver(MediaStore.Video.Media.getContentUri(volume), true, observer)
-                } else {
-                    resolver.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, observer)
-                    resolver.registerContentObserver(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, observer)
-                }
-                // The files table carries the per-volume row notifications on newer
-                // Android versions, so watch it too.
-                resolver.registerContentObserver(MediaStore.Files.getContentUri(volume), true, observer)
-            }
             contentObserver = observer
+            try {
+                val volumes = if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    val detected = runCatching { MediaStore.getExternalVolumeNames(getApplication()) }
+                        .getOrNull()
+                        ?.filter { it.isNotBlank() }
+                        .orEmpty()
+                    (detected + MediaStore.VOLUME_EXTERNAL).toSet()
+                } else {
+                    setOf(MediaStore.VOLUME_EXTERNAL)
+                }
+                for (volume in volumes) {
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        resolver.registerContentObserver(MediaStore.Images.Media.getContentUri(volume), true, observer)
+                        resolver.registerContentObserver(MediaStore.Video.Media.getContentUri(volume), true, observer)
+                    } else {
+                        resolver.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, observer)
+                        resolver.registerContentObserver(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, observer)
+                    }
+                    resolver.registerContentObserver(MediaStore.Files.getContentUri(volume), true, observer)
+                }
+            } catch (err: Throwable) {
+                runCatching { resolver.unregisterContentObserver(observer) }
+                contentObserver = null
+                throw err
+            }
         }
     }
 

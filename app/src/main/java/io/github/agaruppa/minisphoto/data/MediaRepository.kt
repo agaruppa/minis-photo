@@ -37,6 +37,7 @@ class MediaRepository(private val context: Context) {
     companion object {
         private const val VERIFIED_PATH_TTL_MS = 60 * 1_000L // 1 minute
         private const val TOMBSTONE_TTL_MS = 24 * 60 * 60 * 1_000L // 24 hours
+        private val snapshotLock = Any()
     }
 
     private val inMemoryCache = java.util.concurrent.ConcurrentHashMap<Long, MediaImage>()
@@ -66,43 +67,43 @@ class MediaRepository(private val context: Context) {
         if (opts.outWidth > 0 && opts.outHeight > 0) opts.outWidth to opts.outHeight else null
     }.getOrNull()
 
-    fun loadSnapshot(): List<MediaImage> = runCatching {
-        DataInputStream(snapshot.openRead().buffered()).use { input ->
-            val version = input.readInt()
-            if (version !in 3..6) return@use emptyList()
-            val list = List(input.readInt().coerceIn(0, 100_000)) {
-                val id = input.readLong(); val isVideo = input.readBoolean()
-                val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-                val name = input.readUTF()
-                val snapshotUri = if (version >= 4) {
-                    input.readUTF().takeIf { it.isNotBlank() }?.let { raw -> runCatching { Uri.parse(raw) }.getOrNull() }
-                } else null
-                val dateTaken = input.readLong()
-                val width = input.readInt(); val height = input.readInt()
-                val path = input.readUTF(); val bucketId = input.readLong(); val bucketName = input.readUTF()
-                val durationMs = input.readLong(); val mimeType = input.readUTF(); val sizeBytes = input.readLong()
-                val orientation = input.readInt(); val savedTitle = input.readUTF()
-                val dateModified = input.readLong(); val dateAdded = input.readLong()
-                val exifDateVerified = if (version >= 6) input.readBoolean() else false
-                if (exifDateVerified) {
-                    exifDateVerifiedIds.add(id)
+    fun loadSnapshot(): List<MediaImage> = synchronized(snapshotLock) {
+        runCatching {
+            DataInputStream(snapshot.openRead().buffered()).use { input ->
+                val version = input.readInt()
+                if (version !in 3..6) return@use emptyList()
+                val list = List(input.readInt().coerceIn(0, 100_000)) {
+                    val id = input.readLong(); val isVideo = input.readBoolean()
+                    val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    val name = input.readUTF()
+                    val snapshotUri = if (version >= 4) {
+                        input.readUTF().takeIf { it.isNotBlank() }?.let { raw -> runCatching { Uri.parse(raw) }.getOrNull() }
+                    } else null
+                    val dateTaken = input.readLong()
+                    val width = input.readInt(); val height = input.readInt()
+                    val path = input.readUTF(); val bucketId = input.readLong(); val bucketName = input.readUTF()
+                    val durationMs = input.readLong(); val mimeType = input.readUTF(); val sizeBytes = input.readLong()
+                    val orientation = input.readInt(); val savedTitle = input.readUTF()
+                    val dateModified = input.readLong(); val dateAdded = input.readLong()
+                    val exifDateVerified = if (version >= 6) input.readBoolean() else false
+                    if (exifDateVerified) {
+                        exifDateVerifiedIds.add(id)
+                    }
+                    val title = libraryPreferences.getCustomTitle(id) ?: savedTitle
+                    MediaImage(id, snapshotUri ?: ContentUris.withAppendedId(collection, id), name, dateTaken,
+                        width, height, path, bucketId, bucketName,
+                        isVideo, durationMs, mimeType, sizeBytes, orientation, title,
+                        dateModified = dateModified, dateAdded = dateAdded)
                 }
-                val title = libraryPreferences.getCustomTitle(id) ?: savedTitle
-                MediaImage(id, snapshotUri ?: ContentUris.withAppendedId(collection, id), name, dateTaken,
-                    width, height, path, bucketId, bucketName,
-                    isVideo, durationMs, mimeType, sizeBytes, orientation, title,
-                    dateModified = dateModified, dateAdded = dateAdded)
-            }
-            list.forEach { item ->
-                // Older snapshots (v3/v4) may have orientation=0 for portrait RAW/DNG files;
-                // leave them out of inMemoryCache so the background load refreshes their EXIF orientation once.
-                if (version >= 5 || !item.isRaw) {
-                    inMemoryCache[item.id] = item
+                list.forEach { item ->
+                    if (version >= 5 || !item.isRaw) {
+                        inMemoryCache[item.id] = item
+                    }
                 }
+                list
             }
-            list
-        }
-    }.getOrDefault(emptyList())
+        }.getOrDefault(emptyList())
+    }
 
     fun updateCachedMetadata(updated: MediaImage) {
         inMemoryCache[updated.id] = updated
@@ -684,18 +685,21 @@ class MediaRepository(private val context: Context) {
 
         val appPrivatePrefix = context.filesDir.absolutePath
         val excludedDirNames = setOf(
-            "android", "lost.dir", ".thumbnails", ".trash", ".trashes", ".recycle", ".recyclebin",
+            "lost.dir", ".thumbnails", ".trash", ".trashes", ".recycle", ".recyclebin",
             ".cache", ".face", ".estrongs", ".database_uuid"
         )
         val results = mutableListOf<MediaImage>()
         val seenPaths = HashSet<String>()
+        val job = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]
 
         fun scanDir(dir: File, inHiddenSubtree: Boolean, depth: Int) {
+            if (job?.isActive == false) throw kotlinx.coroutines.CancellationException()
             if (depth > 10) return
             val children = runCatching { dir.listFiles() }.getOrNull() ?: return
             val hasNoMedia = children.any { it.isFile && it.name.equals(".nomedia", ignoreCase = true) }
             val effectiveHidden = inHiddenSubtree || hasNoMedia
             for (child in children) {
+                if (job?.isActive == false) throw kotlinx.coroutines.CancellationException()
                 val childName = child.name
                 val childPath = child.absolutePath
                 if (childPath.startsWith(appPrivatePrefix)) continue
@@ -804,7 +808,11 @@ class MediaRepository(private val context: Context) {
         )
     }
 
-    suspend fun loadImages(trashed: Boolean = false, ids: Collection<Long>? = null): List<MediaImage> = withContext(Dispatchers.IO) {
+    suspend fun loadImages(
+        trashed: Boolean = false,
+        ids: Collection<Long>? = null,
+        persistSnapshot: Boolean = true,
+    ): List<MediaImage> = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         recentMovedOrDeletedIds.entries.removeIf { now - it.value > TOMBSTONE_TTL_MS }
         recentMovedOrDeletedPaths.entries.removeIf { now - it.value > TOMBSTONE_TTL_MS }
@@ -1156,7 +1164,7 @@ class MediaRepository(private val context: Context) {
             val validIds = sorted.mapTo(HashSet(sorted.size)) { it.id }
             inMemoryCache.keys.retainAll(validIds)
             exifDateVerifiedIds.retainAll(validIds)
-            saveSnapshot(sorted)
+            if (persistSnapshot) saveSnapshot(sorted)
         }
         sorted
     }
@@ -1464,13 +1472,23 @@ class MediaRepository(private val context: Context) {
 
     suspend fun renameMedia(item: MediaImage, newName: String): MediaImage? = withContext(Dispatchers.IO) {
         val trimmedName = newName.trim()
-        if (trimmedName.isBlank()) return@withContext null
+        if (trimmedName.isBlank() ||
+            trimmedName == "." ||
+            trimmedName == ".." ||
+            trimmedName.any { it.isISOControl() || it == '/' || it == '\\' || it == ':' }
+        ) return@withContext null
 
         val currentExt = item.name.substringAfterLast('.', "")
         val finalName = if (trimmedName.contains('.') || currentExt.isEmpty()) trimmedName else "$trimmedName.$currentExt"
         if (finalName == item.name) return@withContext item
 
         val srcFile = if (item.path.isNotBlank()) File(item.path) else null
+        val isCaseOnlyRename = finalName.equals(item.name, ignoreCase = true)
+        if (!isCaseOnlyRename && srcFile?.parentFile != null) {
+            val siblings = runCatching { srcFile.parentFile?.listFiles() }.getOrNull()
+            val nameTaken = siblings?.any { it.name.equals(finalName, ignoreCase = true) } == true
+            if (nameTaken) return@withContext null
+        }
         var renamedPath = item.path
 
         val canonicalUri = if (item.uri.authority == "media") {
@@ -1550,13 +1568,25 @@ class MediaRepository(private val context: Context) {
         if (srcFile != null && srcFile.exists() && srcFile.parentFile != null) {
             val parent = srcFile.parentFile!!
             val destFile = File(parent, finalName)
-            if (destFile.exists() && destFile.absolutePath != srcFile.absolutePath) {
-                // A taken name fails the rename instead of silently becoming "name (1).jpg";
-                // the UI reports it as "a file with this name already exists".
+            if (!isCaseOnlyRename && destFile.exists() && destFile.absolutePath != srcFile.absolutePath) {
                 return@withContext null
             }
             val lastModified = srcFile.lastModified()
-            val renamed = runCatching { srcFile.renameTo(destFile) }.getOrDefault(false)
+            val renamed = if (isCaseOnlyRename) {
+                val tmp = File(parent, ".${srcFile.name}.rename_${System.nanoTime()}.tmp")
+                runCatching {
+                    if (srcFile.renameTo(tmp)) {
+                        if (tmp.renameTo(destFile)) {
+                            true
+                        } else {
+                            tmp.renameTo(srcFile)
+                            false
+                        }
+                    } else false
+                }.getOrDefault(false)
+            } else {
+                runCatching { srcFile.renameTo(destFile) }.getOrDefault(false)
+            }
             if (renamed) {
                 if (lastModified > 0) destFile.setLastModified(lastModified)
                 renamedPath = destFile.absolutePath
@@ -1589,7 +1619,7 @@ class MediaRepository(private val context: Context) {
         null
     }
 
-    private fun saveSnapshot(media: List<MediaImage>) {
+    private fun saveSnapshot(media: List<MediaImage>) = synchronized(snapshotLock) {
         var stream: java.io.FileOutputStream? = null
         runCatching {
             stream = snapshot.startWrite()

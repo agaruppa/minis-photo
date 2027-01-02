@@ -1,10 +1,10 @@
 # Minis Photo
 
-Галерея-инструмент для Android: офлайн-просмотр фото и видео, пакетный редактор, EXIF-инспектор, работа с альбомами и корзиной.
+Галерея-инструмент для Android: офлайн-просмотр фото и видео, встроенный редактор, EXIF-инспектор, защищённое хранилище (Vault), альбомы и корзина.
 
 - Пакет: `io.github.agaruppa.minisphoto`
 - Приложение: «Minis Photo»
-- Версия: 1.0.0 (versionCode 1)
+- Версия: 1.0.2 (versionCode 3)
 - Исходники: https://github.com/agaruppa/minis-photo (ветка `minis`)
 - Обратная связь и баги: https://github.com/agaruppa/minis-photo/issues
 - Свой F-Droid-репозиторий: https://agaruppa.github.io/fdroid/repo
@@ -18,26 +18,25 @@ Minis Photo — форк проекта [iris-gallery](https://github.com/Mohama
 ## Что внутри
 
 - 100% офлайн: в манифесте нет разрешения `INTERNET`
-- Встроенный редактор: кадрирование, поворот, отражение, коррекции, кисти, экспорт
-- Просмотрщик высокого разрешения с EXIF/GPS-инспектором
+- Встроенный редактор: кадрирование, поворот, отражение, перспектива, фильтры, коррекции, кисти, фигуры, текст, экспорт
+- Просмотрщик высокого разрешения (RAW/DNG, AVIF, SVG, Motion Photo, Depth Photo, Ultra HDR) с EXIF/GPS-инспектором
 - Видеоплеер на Media3 ExoPlayer
-- Сетка с пинч-масштабом, альбомы, корзина, поиск дубликатов
-- Material You, AMOLED-тема, переключение языка в приложении (14 локалей)
+- Сетка с пинч-масштабом, альбомы, корзина, защищённое хранилище (Vault), поиск дубликатов
+- Синхронизация палитры с Minis Launcher, светлая/тёмная/AMOLED-темы, переключение языка в приложении (14 локалей)
 
-## Сборка
+## Сборка и тесты
 
 Только на Mac mini (JDK 21 + Android SDK), в песочнице не собирать.
 
 ```sh
 cd ~/dev/minis/minis-photo
-JAVA_HOME=$HOME/tools/jdk-21/Contents/Home \
-ANDROID_HOME=$HOME/tools/android-sdk \
-ANDROID_SDK_ROOT=$HOME/tools/android-sdk \
-./gradlew --no-daemon :app:assembleDebug
+sh tools/test.sh
+JAVA_HOME="$HOME/tools/jdk-21.0.13.1+2/Contents/Home" \
+ANDROID_HOME="$HOME/tools/android-sdk" \
+./gradlew --no-daemon :app:assembleRelease
 ```
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`.
-Проверка метаданных: `$ANDROID_HOME/build-tools/<ver>/aapt2 dump badging <apk>`.
+Проверка подписи: `$ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk`.
 
 Требования: JDK 21, Android SDK 35, AGP 9.2.1, Gradle 9.4.1, minSdk 26.
 

@@ -15,6 +15,7 @@ import io.github.agaruppa.minisphoto.ui.MediaAlbum
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 
 enum class AlbumAction {
@@ -41,8 +42,8 @@ class AlbumRepository(private val context: Context) {
             val parts = path.split('/')
             if (parts.size > 2) {
                 val candidate = parts[2]
-                if (candidate != "emulated" && candidate != "self") {
-                    return candidate
+                if (candidate.isNotBlank() && candidate != "emulated" && candidate != "self") {
+                    return candidate.lowercase(Locale.ROOT)
                 }
             }
         }
@@ -76,8 +77,14 @@ class AlbumRepository(private val context: Context) {
 
     private fun getTargetRelativePath(targetDir: File): String {
         val path = targetDir.absolutePath
+        val primaryPrefix = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') + "/"
         val rel = when {
-            path.startsWith("/storage/emulated/0/") -> path.removePrefix("/storage/emulated/0/")
+            path.startsWith(primaryPrefix) -> path.removePrefix(primaryPrefix)
+            path.startsWith("/storage/self/primary/") -> path.removePrefix("/storage/self/primary/")
+            path.startsWith("/storage/emulated/") -> {
+                val parts = path.split('/')
+                if (parts.size > 4) parts.drop(4).joinToString("/") else targetDir.name
+            }
             path.startsWith("/storage/") -> {
                 val parts = path.split('/')
                 if (parts.size > 3) parts.drop(3).joinToString("/") else targetDir.name
@@ -90,11 +97,10 @@ class AlbumRepository(private val context: Context) {
     private suspend fun scanFilesSync(paths: List<String>) = withContext(Dispatchers.IO) {
         if (paths.isEmpty()) return@withContext
         val latch = CompletableDeferred<Unit>()
-        var scanned = 0
+        val scanned = AtomicInteger(0)
         val total = paths.size
         MediaScannerConnection.scanFile(context, paths.toTypedArray(), null) { _, _ ->
-            scanned++
-            if (scanned >= total) {
+            if (scanned.incrementAndGet() >= total) {
                 latch.complete(Unit)
             }
         }
@@ -177,7 +183,10 @@ class AlbumRepository(private val context: Context) {
             var finalBucketId = targetBucketId
             var finalBucketName = targetAlbumName
 
-            if (srcFile != null && srcFile.exists() && srcFile.parentFile?.canonicalPath == targetDir.canonicalPath) {
+            val sameParent = srcFile != null && srcFile.exists() && runCatching {
+                srcFile.parentFile?.canonicalPath == targetDir.canonicalPath
+            }.getOrDefault(false)
+            if (sameParent && srcFile != null) {
                 done = true
                 finalPath = srcFile.absolutePath
                 finalName = srcFile.name
@@ -397,11 +406,14 @@ class AlbumRepository(private val context: Context) {
             val srcFile = if (item.path.isNotBlank()) File(item.path) else null
             val destFile = getUniqueDestinationFile(targetDir, item.name.ifBlank { "media_${System.currentTimeMillis()}" })
 
+            val expectedLen = if (srcFile != null && srcFile.exists()) srcFile.length() else item.sizeBytes
             var done = false
             if (hasManager && srcFile != null && srcFile.exists()) {
                 done = runCatching {
-                    srcFile.copyTo(destFile, overwrite = false).exists() && destFile.length() > 0
+                    srcFile.copyTo(destFile, overwrite = false)
+                    destFile.exists() && destFile.length() > 0 && (expectedLen <= 0L || destFile.length() == expectedLen)
                 }.getOrDefault(false)
+                if (!done) runCatching { destFile.delete() }
             }
 
             if (!done) {
@@ -409,11 +421,16 @@ class AlbumRepository(private val context: Context) {
                     context.contentResolver.openInputStream(item.uri)?.use { input ->
                         FileOutputStream(destFile).use { output ->
                             input.copyTo(output)
+                            runCatching { output.fd.sync() }
                         }
                     }
-                    destFile.exists() && destFile.length() > 0
+                    destFile.exists() && destFile.length() > 0 && (expectedLen <= 0L || destFile.length() == expectedLen)
                 }.getOrDefault(false)
-                if (copyOk) done = true
+                if (copyOk) {
+                    done = true
+                } else {
+                    runCatching { destFile.delete() }
+                }
             }
 
             if (done) {
@@ -479,6 +496,10 @@ class AlbumRepository(private val context: Context) {
     }
 
     fun getAlbumDirectory(album: MediaAlbum): File {
+        if (album.folderPath.isNotBlank()) {
+            val folderDir = File(album.folderPath)
+            if (folderDir.isDirectory) return folderDir
+        }
         val samplePath = album.images.firstOrNull()?.path
         if (!samplePath.isNullOrBlank()) {
             val parent = File(samplePath).parentFile
@@ -486,11 +507,13 @@ class AlbumRepository(private val context: Context) {
                 return parent
             }
         }
-        return File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), album.name)
+        val safeName = album.name.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").takeIf { it.isNotBlank() && it != "." && it != ".." } ?: "Album"
+        return File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), safeName)
     }
 
     fun createNewAlbumDirectory(albumName: String): File {
-        val cleanName = albumName.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        val rawClean = albumName.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").trim('.')
+        val cleanName = if (rawClean.isBlank() || rawClean == "." || rawClean == "..") "Album" else rawClean
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), cleanName)
         if (!dir.exists()) {
             dir.mkdirs()
@@ -514,13 +537,14 @@ class AlbumRepository(private val context: Context) {
 
     private fun deleteSourceMedia(item: MediaImage): Boolean {
         var fileDeleted = false
+        val hasDirect = hasAllFilesAccess()
         if (item.path.isNotBlank()) {
             val file = File(item.path)
             if (file.exists()) {
                 val fDel = runCatching { file.delete() }.getOrDefault(false)
                 val cDel = if (!fDel && file.exists()) runCatching { file.canonicalFile.delete() }.getOrDefault(false) else false
                 fileDeleted = fDel || cDel || !file.exists()
-            } else {
+            } else if (hasDirect) {
                 fileDeleted = true
             }
         }

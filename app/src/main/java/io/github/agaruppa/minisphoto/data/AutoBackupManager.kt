@@ -55,6 +55,7 @@ private data class TreeChildDoc(
 )
 
 object AutoBackupManager {
+    private val backupLock = Any()
 
     fun hasPersistedTreePermission(context: Context, treeUriString: String): Boolean {
         if (treeUriString.isBlank()) return false
@@ -120,7 +121,8 @@ object AutoBackupManager {
         contentHash: String = "",
         previousHash: String = "",
         skipIfUnchanged: Boolean = false,
-    ): Result<AutoBackupWriteOutcome> = runCatching {
+    ): Result<AutoBackupWriteOutcome> = synchronized(backupLock) {
+        runCatching {
         require(treeUriString.isNotBlank()) { "No backup folder selected" }
         require(hasPersistedTreePermission(context, treeUriString)) {
             "Backup folder permission expired"
@@ -169,15 +171,29 @@ object AutoBackupManager {
 
         var replacedByRename = false
         if (tmpCanRename && existingCanDelete) {
+            val prevName = "$targetName.prev"
+            var parkedPrevUri: Uri? = null
             if (existingTarget != null) {
                 val existingUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, existingTarget.docId)
-                runCatching { DocumentsContract.deleteDocument(cr, existingUri) }
+                val existingCanRename = (existingTarget.flags and DocumentsContract.Document.FLAG_SUPPORTS_RENAME) != 0
+                if (existingCanRename) {
+                    children.filter { it.name == prevName }.forEach { stalePrev ->
+                        runCatching { DocumentsContract.deleteDocument(cr, DocumentsContract.buildDocumentUriUsingTree(treeUri, stalePrev.docId)) }
+                    }
+                    parkedPrevUri = runCatching { DocumentsContract.renameDocument(cr, existingUri, prevName) }.getOrNull()
+                }
             }
-            val renamed = runCatching {
-                DocumentsContract.renameDocument(cr, tmpUri, targetName)
-            }.getOrNull()
-            if (renamed != null) {
-                replacedByRename = true
+            if (existingTarget == null || parkedPrevUri != null) {
+                val renamed = runCatching { DocumentsContract.renameDocument(cr, tmpUri, targetName) }.getOrNull()
+                if (renamed != null) {
+                    replacedByRename = true
+                    if (parkedPrevUri != null) {
+                        runCatching { DocumentsContract.deleteDocument(cr, parkedPrevUri) }
+                    }
+                } else if (parkedPrevUri != null) {
+                    // Roll back parked backup if promoting tmp failed.
+                    runCatching { DocumentsContract.renameDocument(cr, parkedPrevUri, targetName) }
+                }
             }
         }
 
@@ -210,6 +226,7 @@ object AutoBackupManager {
         }
 
         AutoBackupWriteOutcome(fileName = targetName, skippedUnchanged = false)
+        }
     }
 
     fun readLatestBackupFromFolder(
@@ -229,7 +246,12 @@ object AutoBackupManager {
                 it.name == SINGLE_BACKUP_FILENAME ||
                     (it.name.startsWith(DATED_BACKUP_PREFIX) && it.name.endsWith(BACKUP_EXT))
             }
-            .sortedWith(compareByDescending<TreeChildDoc> { it.lastModified }.thenByDescending { it.name })
+            .sortedWith(
+                compareByDescending<TreeChildDoc> { DATED_BACKUP_REGEX.matches(it.name) }
+                    .thenByDescending { if (DATED_BACKUP_REGEX.matches(it.name)) it.name else "" }
+                    .thenByDescending { it.lastModified }
+                    .thenByDescending { it.name }
+            )
 
         require(candidates.isNotEmpty()) { "No Minis Photo backup found in folder" }
 
@@ -259,10 +281,14 @@ object AutoBackupManager {
         val favorites = galleryPrefs.getStringSet("favorites", emptySet())
             .orEmpty()
             .mapNotNullTo(mutableSetOf(), String::toLongOrNull)
+        val libraryState = libraryPreferences.state.value
         val images = MediaRepository(context).loadSnapshot()
+        if (images.isEmpty() && (favorites.isNotEmpty() || libraryState.albumCovers.isNotEmpty() || libraryState.albumGroups.isNotEmpty())) {
+            return Result.success(AutoBackupWriteOutcome(fileName = SINGLE_BACKUP_FILENAME, skippedUnchanged = true))
+        }
         val built = BackupManager.buildBackup(
             settings = settings,
-            library = libraryPreferences.state.value,
+            library = libraryState,
             customTitles = libraryPreferences.getAllCustomTitles(),
             favorites = favorites,
             images = images,
@@ -331,8 +357,9 @@ object AutoBackupManager {
     }
 
     private fun writeBytesAndSync(cr: ContentResolver, uri: Uri, bytes: ByteArray) {
-        val out = cr.openOutputStream(uri, "wt")
-            ?: cr.openOutputStream(uri, "w")
+        val out = runCatching { cr.openOutputStream(uri, "wt") }.getOrNull()
+            ?: runCatching { cr.openOutputStream(uri, "w") }.getOrNull()
+            ?: cr.openOutputStream(uri)
             ?: error("Could not open backup file for writing")
         out.use { stream ->
             if (stream is FileOutputStream) {

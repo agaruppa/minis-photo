@@ -109,7 +109,18 @@ internal fun PhotoDetailsSheet(
 ) {
     val context = LocalContext.current
     var exifRevision by remember { mutableIntStateOf(0) }
-    val exif by produceState<ExifMetadata?>(initialValue = null, image.id, image.uri, image.dateTaken, image.title, image.description, exifRevision) {
+    val exif by produceState<ExifMetadata?>(
+        initialValue = null,
+        image.id,
+        image.uri,
+        image.dateTaken,
+        image.dateModified,
+        image.sizeBytes,
+        image.title,
+        image.description,
+        exifRevision,
+    ) {
+        if (exifRevision > 0) kotlinx.coroutines.delay(350L)
         value = withContext(Dispatchers.IO) {
             loadExifMetadata(context, image.uri, image.path)
         }
@@ -438,7 +449,7 @@ internal fun PhotoDetailsSheet(
                     if (formattedVideoCreatedDate != null) {
                         DetailItem(stringResource(R.string.details_captured), formattedVideoCreatedDate)
                     }
-                    val mp = if (image.width > 0 && image.height > 0) (image.width * image.height) / 1_000_000.0 else 0.0
+                    val mp = if (image.width > 0 && image.height > 0) (image.width.toLong() * image.height.toLong()) / 1_000_000.0 else 0.0
                     val resText = if (image.isSvg) {
                         if (image.width > 0 && image.height > 0) "${image.width} × ${image.height} (Vector)" else "Scalable Vector"
                     } else if (mp > 0) {
@@ -599,7 +610,7 @@ internal fun PhotoDetailsSheet(
                         }
                         DetailItem(stringResource(R.string.details_file_name), pairedMedia.name)
                         if (pairedMedia.width > 0 && pairedMedia.height > 0) {
-                            val pairedMp = (pairedMedia.width * pairedMedia.height) / 1_000_000.0
+                            val pairedMp = (pairedMedia.width.toLong() * pairedMedia.height.toLong()) / 1_000_000.0
                             DetailItem(
                                 stringResource(R.string.details_resolution),
                                 "${pairedMedia.width} × ${pairedMedia.height} (%.1f MP)".format(Locale.US, pairedMp),
@@ -662,8 +673,11 @@ private fun formatFileSize(bytes: Long): String = when {
 }
 
 private fun formatMediaDuration(durationMs: Long): String {
-    val seconds = durationMs / 1_000
-    return "%d:%02d".format(seconds / 60, seconds % 60)
+    val totalSeconds = (durationMs / 1_000L).coerceAtLeast(0L)
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, seconds) else "%d:%02d".format(minutes, seconds)
 }
 
 @Composable

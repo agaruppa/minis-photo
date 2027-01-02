@@ -174,7 +174,7 @@ fun FolderBrowserScreen(
     LaunchedEffect(pendingFolderOp) {
         if (pendingFolderOp != null && pickerAlbums.isEmpty()) {
             pickerAlbums = withContext(Dispatchers.IO) {
-                runCatching { buildMediaAlbums(mediaRepository.loadImages(), emptyMap()) }
+                runCatching { buildMediaAlbums(mediaRepository.loadImages(persistSnapshot = false), emptyMap()) }
                     .getOrDefault(emptyList())
             }
         }
@@ -1116,11 +1116,22 @@ fun FolderBrowserScreen(
 
     val pendingOp = pendingFolderOp
     if (pendingOp != null) {
+        val currentNorm = remember(currentDirectory) {
+            runCatching { currentDirectory.canonicalPath }.getOrDefault(currentDirectory.absolutePath)
+                .trimEnd('/').lowercase()
+        }
+        val currentAlbumId = remember(pickerAlbums, currentNorm) {
+            pickerAlbums.firstOrNull { album ->
+                val albumNorm = runCatching { File(album.folderPath).canonicalPath }.getOrDefault(album.folderPath)
+                    .trimEnd('/').lowercase()
+                albumNorm.isNotBlank() && albumNorm == currentNorm
+            }?.id
+        }
         AlbumPickerSheet(
             action = if (pendingOp == FolderOp.MOVE) AlbumAction.MOVE else AlbumAction.COPY,
             selectedCount = selectedPaths.size,
             albums = pickerAlbums,
-            currentAlbumId = pickerAlbums.firstOrNull { it.folderPath == currentDirectory.absolutePath }?.id,
+            currentAlbumId = currentAlbumId,
             onDismiss = { pendingFolderOp = null },
             onSelectAlbum = { album -> runFolderOp(pendingOp, folderDirectoryOf(album)) },
             onCreateAlbum = { name -> runFolderOp(pendingOp, createPicturesFolder(name)) },
@@ -1129,9 +1140,11 @@ fun FolderBrowserScreen(
 
     renameTarget?.let { file ->
         val pairedRawSibling = remember(file.absolutePath) { hasPairedRawSibling(file) }
+        val siblingNames = remember(folderItems) { folderItems.mapTo(HashSet()) { it.file.name } }
         RenameFileDialog(
             currentName = file.name,
             isDirectory = file.isDirectory,
+            existingNames = siblingNames,
             onDismiss = { renameTarget = null },
             onConfirm = { newName ->
                 renameTarget = null

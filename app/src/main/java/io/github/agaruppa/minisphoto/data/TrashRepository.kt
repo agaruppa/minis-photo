@@ -362,17 +362,24 @@ class TrashRepository(private val context: Context) {
     suspend fun rollbackTrash(trashedItems: List<MediaImage>) = indexLocked {
         val currentItems = readIndex().toMutableList()
         val idsToRemove = trashedItems.map { abs(it.id) }.toSet()
+        val hasDirect = hasAllFilesAccess()
 
         currentItems.removeAll { item ->
             if (item.id in idsToRemove) {
-                val originalIntact = item.originalPath.isBlank() ||
+                val originalIntact = if (item.originalPath.isBlank()) {
+                    false
+                } else if (hasDirect) {
                     File(item.originalPath).let { it.exists() && it.length() > 0L }
+                } else {
+                    val file = File(item.originalPath)
+                    (file.exists() && file.length() > 0L) || existsInMediaStoreByPath(item.originalPath, item.isVideo)
+                }
                 if (originalIntact) {
                     val file = File(trashDir, item.trashFileName)
                     runCatching { file.delete() }
                     true
                 } else {
-                    // Never delete the trash copy if the original file on storage is already gone.
+                    // Never delete the trash copy if the original file on storage is already gone or unverifiable.
                     false
                 }
             } else {
@@ -382,6 +389,17 @@ class TrashRepository(private val context: Context) {
         writeIndex(currentItems)
         loadTrashItems()
     }
+
+    private fun existsInMediaStoreByPath(path: String, isVideo: Boolean): Boolean = runCatching {
+        val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        context.contentResolver.query(
+            collection,
+            arrayOf(MediaStore.MediaColumns._ID),
+            "${MediaStore.MediaColumns.DATA}=?",
+            arrayOf(path),
+            null
+        )?.use { it.moveToFirst() } == true
+    }.getOrDefault(false)
 
     suspend fun restoreFromTrash(mediaList: List<MediaImage>): TrashRestoreResult {
         val pathsToScan = mutableListOf<Pair<String, String?>>()
@@ -453,12 +471,13 @@ class TrashRepository(private val context: Context) {
     suspend fun deletePermanently(mediaList: List<MediaImage>) = indexLocked {
         val currentItems = readIndex().toMutableList()
         val idsToRemove = mediaList.map { abs(it.id) }.toSet()
-        val pathsToRemove = mediaList.map { it.path }.toSet()
-        val fileNamesToRemove = mediaList.map { File(it.path).name }.toSet()
-        val hasManagerAccess = hasAllFilesAccess()
+        val trashDirPrefix = trashDir.absolutePath
+        val trashFileNamesToRemove = mediaList
+            .filter { it.path.startsWith(trashDirPrefix) }
+            .mapTo(HashSet()) { File(it.path).name }
 
         currentItems.removeAll { item ->
-            if (item.id in idsToRemove || item.originalPath in pathsToRemove || item.trashFileName in fileNamesToRemove) {
+            if (item.id in idsToRemove || item.trashFileName in trashFileNamesToRemove) {
                 val trashFile = File(trashDir, item.trashFileName)
                 runCatching { trashFile.delete() }
                 true
@@ -533,12 +552,13 @@ class TrashRepository(private val context: Context) {
             if (includeFallback) add(fallbackParent)
         }.distinctBy { it.absolutePath }
         if (parents.isEmpty()) return null
+        val expectedBytes = trashFile.length()
         for (parent in parents) {
             if (!parent.isDirectory && !runCatching { parent.mkdirs() }.getOrDefault(false)) continue
             val destFile = uniqueDestinationFile(parent, item.originalName)
             val copied = runCatching {
                 trashFile.copyTo(destFile, overwrite = false)
-                destFile.exists() && destFile.length() > 0
+                destFile.exists() && destFile.length() > 0 && (expectedBytes <= 0L || destFile.length() == expectedBytes)
             }.getOrDefault(false)
             if (!copied) {
                 runCatching { destFile.delete() }
@@ -626,11 +646,13 @@ class TrashRepository(private val context: Context) {
             MediaStore.Images.Media.getContentUri(destination.volume)
         }
         val newUri = runCatching { context.contentResolver.insert(collection, values) }.getOrNull() ?: return null
+        val expectedBytes = trashFile.length()
         val written = runCatching {
+            var copiedBytes = 0L
             context.contentResolver.openOutputStream(newUri)?.use { output ->
-                trashFile.inputStream().use { input -> input.copyTo(output) }
+                trashFile.inputStream().use { input -> copiedBytes = input.copyTo(output) }
             } ?: error("Could not open restore output")
-            true
+            copiedBytes > 0L && (expectedBytes <= 0L || copiedBytes == expectedBytes)
         }.getOrDefault(false)
         if (!written) {
             runCatching { context.contentResolver.delete(newUri, null, null) }
@@ -683,8 +705,9 @@ class TrashRepository(private val context: Context) {
                 val candidateVolume = rest.substringBefore('/', "")
                 val afterVolume = rest.substringAfter('/', "")
                 val knownVolumes = runCatching { MediaStore.getExternalVolumeNames(context) }.getOrDefault(emptySet())
-                if (candidateVolume.isNotBlank() && afterVolume.isNotBlank() && candidateVolume in knownVolumes) {
-                    volume = candidateVolume
+                val matchedVolume = knownVolumes.firstOrNull { it.equals(candidateVolume, ignoreCase = true) }
+                if (matchedVolume != null && afterVolume.isNotBlank()) {
+                    volume = matchedVolume
                     relativeParent = afterVolume
                 }
             }

@@ -1,6 +1,6 @@
-• Minis Photo 1.0.0 — первый выпуск форка
-• 100% офлайн: в манифесте нет разрешения на интернет
-• Встроенный редактор: кадрирование, поворот, коррекции, кисти
-• Просмотрщик высокого разрешения, EXIF/GPS-инспектор
-• Видеоплеер Media3, альбомы, корзина, поиск дубликатов
-• Material You, AMOLED-тема, 14 локалей
+• Minis Photo 1.0.0 — initial fork release
+• 100% offline: zero INTERNET permissions in the manifest
+• Built-in photo editor: crop, rotate, adjustments, filters, brushes, and text
+• High-resolution viewer with EXIF/GPS inspector
+• Media3 video player, albums, trash, private vault, and duplicate finder
+• Minis Launcher theme sync, AMOLED dark mode, 14 locales

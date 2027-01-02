@@ -2,10 +2,14 @@ package io.github.agaruppa.minisphoto.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.os.Build
 import android.util.Size
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 
@@ -25,11 +29,16 @@ class DuplicateDetector(private val context: Context) {
         val exactGroups = mutableListOf<DuplicateGroup>()
         val exactIds = mutableSetOf<Long>()
 
-        // Hash only plausible exact candidates. This avoids reading every original.
-        photos.groupBy { Triple(it.sizeBytes, it.width, it.height) }.values
+        // Hash only same-byte-size candidates. Grouping solely by sizeBytes catches identical files
+        // even if MediaStore stored swapped or missing width/height on one copy.
+        photos.groupBy { it.sizeBytes }.values
             .filter { it.size > 1 }
             .forEach { candidates ->
-                candidates.mapNotNull { item -> checksum(item)?.let { it to item } }
+                coroutineContext.ensureActive()
+                candidates.mapNotNull { item ->
+                    coroutineContext.ensureActive()
+                    checksum(item)?.let { it to item }
+                }
                     .groupBy({ it.first }, { it.second }).values
                     .filter { it.size > 1 }
                     .forEach { group ->
@@ -50,14 +59,22 @@ class DuplicateDetector(private val context: Context) {
         val parent = IntArray(fingerprints.size) { it }
         fun root(value: Int): Int {
             var i = value
-            while (parent[i] != i) { parent[i] = parent[parent[i]]; i = parent[i] }
+            while (parent[i] != i) {
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            }
             return i
         }
-        fun union(a: Int, b: Int) { val ra = root(a); val rb = root(b); if (ra != rb) parent[rb] = ra }
+        fun union(a: Int, b: Int) {
+            val ra = root(a)
+            val rb = root(b)
+            if (ra != rb) parent[rb] = ra
+        }
         // Six independent bands guarantee that fingerprints within five bit
         // changes share at least one band (pigeonhole principle), avoiding O(n²).
         val bands = HashMap<Long, MutableList<Int>>()
         for (i in fingerprints.indices) {
+            coroutineContext.ensureActive()
             val candidates = hashSetOf<Int>()
             for (band in 0 until 6) {
                 val start = band * 11
@@ -76,8 +93,7 @@ class DuplicateDetector(private val context: Context) {
                 ) {
                     continue
                 }
-                val sameShape = kotlin.math.abs(a.width.toFloat() / a.height.coerceAtLeast(1) -
-                    b.width.toFloat() / b.height.coerceAtLeast(1)) < 0.035f
+                val sameShape = kotlin.math.abs(orientedAspect(a) - orientedAspect(b)) < 0.035f
                 if (sameShape && java.lang.Long.bitCount(fingerprints[i].second xor fingerprints[j].second) <= 5) {
                     union(i, j)
                 }
@@ -93,10 +109,20 @@ class DuplicateDetector(private val context: Context) {
         val similarGroups = fingerprints.indices.groupBy { root(it) }.values
             .filter { it.size > 1 }
             .map { indexes ->
-                DuplicateGroup(indexes.map { fingerprints[it].first }
-                    .sortedWith(compareByDescending<MediaImage> { it.width.toLong() * it.height }.thenByDescending { it.dateTaken }), exact = false)
+                DuplicateGroup(
+                    indexes.map { fingerprints[it].first }
+                        .sortedWith(compareByDescending<MediaImage> { it.width.toLong() * it.height }.thenByDescending { it.dateTaken }),
+                    exact = false,
+                )
             }
         (exactGroups + similarGroups).sortedByDescending { it.reclaimableBytes }
+    }
+
+    private fun orientedAspect(item: MediaImage): Float {
+        val swap = item.orientation == 90 || item.orientation == 270
+        val w = if (swap) item.height else item.width
+        val h = if (swap) item.width else item.height
+        return w.toFloat() / h.coerceAtLeast(1).toFloat()
     }
 
     private fun checksum(item: MediaImage): String? = runCatching {
@@ -112,21 +138,71 @@ class DuplicateDetector(private val context: Context) {
         digest.digest().joinToString("") { "%02x".format(it) }
     }.getOrNull()
 
-    private fun fingerprint(item: MediaImage): Long? = runCatching {
-        val bitmap = context.contentResolver.loadThumbnail(item.uri, Size(9, 8), null)
-        val scaled = if (bitmap.width == 9 && bitmap.height == 8) bitmap
-            else Bitmap.createScaledBitmap(bitmap, 9, 8, true)
-        var hash = 0L
-        var bit = 0
-        for (y in 0 until 8) for (x in 0 until 8) {
-            val left = scaled.getPixel(x, y)
-            val right = scaled.getPixel(x + 1, y)
-            fun luma(c: Int) = ((c shr 16 and 255) * 299 + (c shr 8 and 255) * 587 + (c and 255) * 114)
-            if (luma(left) > luma(right)) hash = hash or (1L shl bit)
-            bit++
+    private fun decodeSmallSoftwareBitmap(item: MediaImage): Bitmap? {
+        if (Build.VERSION.SDK_INT >= 29) {
+            runCatching { context.contentResolver.loadThumbnail(item.uri, Size(64, 64), null) }
+                .getOrNull()
+                ?.let { bmp ->
+                    if (bmp.config != Bitmap.Config.HARDWARE) return bmp
+                    val sw = bmp.copy(Bitmap.Config.ARGB_8888, false)
+                    bmp.recycle()
+                    if (sw != null) return sw
+                }
         }
-        if (scaled !== bitmap) scaled.recycle()
-        bitmap.recycle()
-        hash
+        if (Build.VERSION.SDK_INT >= 28) {
+            runCatching {
+                val src = if (item.uri.scheme == "file" && item.path.isNotBlank()) {
+                    ImageDecoder.createSource(File(item.path))
+                } else {
+                    ImageDecoder.createSource(context.contentResolver, item.uri)
+                }
+                ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val maxSide = maxOf(info.size.width, info.size.height).coerceAtLeast(1)
+                    val sample = (maxSide / 64).coerceAtLeast(1)
+                    decoder.setTargetSampleSize(sample)
+                }
+            }.getOrNull()?.let { return it }
+        }
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(item.uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            }
+            val maxSide = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+            var sample = 1
+            while (maxSide / (sample * 2) >= 64) sample *= 2
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            context.contentResolver.openInputStream(item.uri)?.use {
+                BitmapFactory.decodeStream(it, null, opts)
+            }
+        }.getOrNull()
+    }
+
+    private fun fingerprint(item: MediaImage): Long? = runCatching {
+        val bitmap = decodeSmallSoftwareBitmap(item) ?: return@runCatching null
+        var scaled: Bitmap? = null
+        try {
+            scaled = if (bitmap.width == 9 && bitmap.height == 8) bitmap
+            else Bitmap.createScaledBitmap(bitmap, 9, 8, true)
+            var hash = 0L
+            var bit = 0
+            for (y in 0 until 8) {
+                for (x in 0 until 8) {
+                    val left = scaled.getPixel(x, y)
+                    val right = scaled.getPixel(x + 1, y)
+                    fun luma(c: Int) = ((c shr 16 and 255) * 299 + (c shr 8 and 255) * 587 + (c and 255) * 114)
+                    if (luma(left) > luma(right)) hash = hash or (1L shl bit)
+                    bit++
+                }
+            }
+            hash
+        } finally {
+            if (scaled != null && scaled !== bitmap && !scaled.isRecycled) scaled.recycle()
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
     }.getOrNull()
 }

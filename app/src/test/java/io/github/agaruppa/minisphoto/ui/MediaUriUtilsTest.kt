@@ -155,4 +155,26 @@ class MediaUriUtilsTest {
             )
         )
     }
+
+    @Test
+    fun sdcardAndSelfPrimaryAliasesAreNormalized() {
+        assertTrue(
+            isPathExcluded(
+                "/sdcard/Pictures/Screenshots/x.jpg",
+                setOf("/Pictures/Screenshots")
+            )
+        )
+        assertTrue(
+            isPathExcluded(
+                "/storage/self/primary/Pictures/Screenshots/x.jpg",
+                setOf("/Pictures/Screenshots")
+            )
+        )
+        assertTrue(
+            isPathExcluded(
+                "/storage/emulated/10/Pictures/Screenshots/x.jpg",
+                setOf("/Pictures/Screenshots")
+            )
+        )
+    }
 }

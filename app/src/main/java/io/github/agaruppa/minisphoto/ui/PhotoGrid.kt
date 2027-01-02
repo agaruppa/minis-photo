@@ -645,6 +645,12 @@ internal fun PhotoGrid(
     }
 
     val currentImages by rememberUpdatedState(images)
+    val imageIndexById = remember(images) {
+        HashMap<Long, Int>(images.size * 2).apply {
+            images.forEachIndexed { idx, img -> put(img.id, idx) }
+        }
+    }
+    val currentImageIndexById by rememberUpdatedState(imageIndexById)
     val currentSelection by rememberUpdatedState(selectedIds)
     val currentSetSelection by rememberUpdatedState(onSetSelection)
     val currentSetBatchSelection by rememberUpdatedState(onSetBatchSelection)
@@ -902,6 +908,7 @@ internal fun PhotoGrid(
                                 hasDragged = false
 
                                 val allImages = currentImages
+                                val idxMap = currentImageIndexById
                                 val anchorIdx = if (
                                     anchorId != null &&
                                     initialSelection.isNotEmpty() &&
@@ -909,9 +916,9 @@ internal fun PhotoGrid(
                                     id !in initialSelection &&
                                     id != anchorId
                                 ) {
-                                    allImages.indexOfFirst { it.id == anchorId }
+                                    idxMap[anchorId] ?: -1
                                 } else -1
-                                val targetIdx = if (anchorIdx >= 0) allImages.indexOfFirst { it.id == id } else -1
+                                val targetIdx = if (anchorIdx >= 0) (idxMap[id] ?: -1) else -1
 
                                 if (anchorIdx >= 0 && targetIdx >= 0) {
                                     val minIdx = minOf(anchorIdx, targetIdx)
@@ -941,8 +948,9 @@ internal fun PhotoGrid(
                                     val currentId = mediaAtMosaic(change.position)
                                     if (currentId != null) {
                                         val allImages = currentImages
-                                        val startIndex = allImages.indexOfFirst { it.id == sId }
-                                        val currIndex = allImages.indexOfFirst { it.id == currentId }
+                                        val idxMap = currentImageIndexById
+                                        val startIndex = idxMap[sId] ?: -1
+                                        val currIndex = idxMap[currentId] ?: -1
                                         if (startIndex >= 0 && currIndex >= 0) {
                                             val minIdx = minOf(startIndex, currIndex)
                                             val maxIdx = maxOf(startIndex, currIndex)
@@ -1221,6 +1229,7 @@ internal fun PhotoGrid(
                                 hasDragged = false
 
                                 val allImages = currentImages
+                                val idxMap = currentImageIndexById
                                 val anchorIdx = if (
                                     anchorId != null &&
                                     initialSelection.isNotEmpty() &&
@@ -1228,9 +1237,9 @@ internal fun PhotoGrid(
                                     id !in initialSelection &&
                                     id != anchorId
                                 ) {
-                                    allImages.indexOfFirst { it.id == anchorId }
+                                    idxMap[anchorId] ?: -1
                                 } else -1
-                                val targetIdx = if (anchorIdx >= 0) allImages.indexOfFirst { it.id == id } else -1
+                                val targetIdx = if (anchorIdx >= 0) (idxMap[id] ?: -1) else -1
 
                                 if (anchorIdx >= 0 && targetIdx >= 0) {
                                     val minIdx = minOf(anchorIdx, targetIdx)
@@ -1260,8 +1269,9 @@ internal fun PhotoGrid(
                                     val currentId = mediaAt(change.position)
                                     if (currentId != null) {
                                         val allImages = currentImages
-                                        val startIndex = allImages.indexOfFirst { it.id == sId }
-                                        val currIndex = allImages.indexOfFirst { it.id == currentId }
+                                        val idxMap = currentImageIndexById
+                                        val startIndex = idxMap[sId] ?: -1
+                                        val currIndex = idxMap[currentId] ?: -1
                                         if (startIndex >= 0 && currIndex >= 0) {
                                             val minIdx = minOf(startIndex, currIndex)
                                             val maxIdx = maxOf(startIndex, currIndex)
