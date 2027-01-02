@@ -162,7 +162,7 @@ private fun queryLiveMediaVersion(context: android.content.Context, image: Media
     return LiveMediaVersion(modifiedMs = modMs, sizeBytes = sizeBytes, isPending = isPending)
 }
 
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun ZoomablePhoto(
     image: MediaImage,

@@ -502,7 +502,8 @@ private fun loadThumbnail(context: Context, image: MediaImage, targetSizePx: Int
             }.getOrNull()
         } else {
             runCatching {
-                android.media.MediaMetadataRetriever().use { mmr ->
+                val mmr = android.media.MediaMetadataRetriever()
+                try {
                     if (image.path.isNotBlank() && File(image.path).exists()) {
                         mmr.setDataSource(image.path)
                     } else {
@@ -518,6 +519,8 @@ private fun loadThumbnail(context: Context, image: MediaImage, targetSizePx: Int
                     } else {
                         mmr.getFrameAtTime(-1L)
                     }
+                } finally {
+                    runCatching { mmr.release() }
                 }
             }.getOrNull()
         }

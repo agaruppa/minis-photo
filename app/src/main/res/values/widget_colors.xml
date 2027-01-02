@@ -1,7 +1,8 @@
-<resources>
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <color name="widget_surface">#FF211F26</color>
     <color name="widget_surface_variant">#FF49454F</color>
     <color name="widget_accent_container">#FFEADDFF</color>
     <color name="widget_on_accent_container">#FF21005D</color>
-    <string name="widget_description">A responsive Material You frame for moments from your Minis Photo library</string>
+    <string name="widget_description" tools:ignore="MissingTranslation">A responsive frame for daily memories from your Minis Photo library</string>
 </resources>

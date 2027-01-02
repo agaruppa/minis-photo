@@ -704,7 +704,11 @@ class TrashRepository(private val context: Context) {
                 val rest = parent.removePrefix("/storage/")
                 val candidateVolume = rest.substringBefore('/', "")
                 val afterVolume = rest.substringAfter('/', "")
-                val knownVolumes = runCatching { MediaStore.getExternalVolumeNames(context) }.getOrDefault(emptySet())
+                val knownVolumes = if (Build.VERSION.SDK_INT >= 29) {
+                    runCatching { MediaStore.getExternalVolumeNames(context) }.getOrDefault(emptySet())
+                } else {
+                    emptySet()
+                }
                 val matchedVolume = knownVolumes.firstOrNull { it.equals(candidateVolume, ignoreCase = true) }
                 if (matchedVolume != null && afterVolume.isNotBlank()) {
                     volume = matchedVolume

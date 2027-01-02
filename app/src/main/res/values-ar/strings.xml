@@ -1167,6 +1167,7 @@
     <string name="toast_edited_overwritten_vault">تم التحديث في المجلد المقفل</string>
     <string name="editor_vault_save_hint">حُفظ بشكل خاص داخل المجلد المقفل</string>
     <plurals name="empty_trash_dialog_desc">
+        <item quantity="zero">هل تريد حذف جميع العناصر نهائياً؟ لا يمكن التراجع عن هذا الإجراء.</item>
         <item quantity="one">حذف عنصر واحد (%d) نهائياً من جهازك؟ لا يمكن التراجع عن هذا الإجراء.</item>
         <item quantity="two">حذف عنصرين (%d) نهائياً من جهازك؟ لا يمكن التراجع عن هذا الإجراء.</item>
         <item quantity="few">حذف جميع العناصر (%d) نهائياً من جهازك؟ لا يمكن التراجع عن هذا الإجراء.</item>

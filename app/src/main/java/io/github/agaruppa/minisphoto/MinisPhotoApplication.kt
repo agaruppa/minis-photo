@@ -37,9 +37,11 @@ class MinisPhotoApplication : Application(), SingletonImageLoader.Factory {
                 add(coil3.svg.SvgDecoder.Factory())
                 if (Build.VERSION.SDK_INT >= 28) {
                     add(AnimatedImageDecoder.Factory())
-                    add(StaticImageDecoder.Factory())
                 } else {
                     add(GifDecoder.Factory())
+                }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    add(StaticImageDecoder.Factory())
                 }
             }
             .build()
