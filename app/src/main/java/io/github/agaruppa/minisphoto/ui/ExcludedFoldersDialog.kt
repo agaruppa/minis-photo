@@ -1,11 +1,12 @@
 package io.github.agaruppa.minisphoto.ui
 
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,13 +19,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.PhotoAlbum
+import androidx.compose.material.icons.outlined.SdCard
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,7 +42,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,11 +57,129 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.agaruppa.minisphoto.R
 import io.github.agaruppa.minisphoto.data.FolderFilterMode
+import io.github.agaruppa.minisphoto.data.NaturalOrderComparator
+import io.github.agaruppa.minisphoto.data.StorageAccess
 import io.github.agaruppa.minisphoto.ui.theme.MinisFilterChip
 import io.github.agaruppa.minisphoto.ui.theme.minisFilterChipColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
+
+internal fun normalizeStoragePath(path: String, primaryRootPath: String): String {
+    val clean = path.trim().trimEnd('/')
+    if (clean.isBlank()) return ""
+    val cleanPrimary = primaryRootPath.trimEnd('/').ifBlank { "/storage/emulated/0" }
+    return when {
+        clean.equals("/sdcard", ignoreCase = true) -> cleanPrimary
+        clean.startsWith("/sdcard/", ignoreCase = true) -> cleanPrimary + clean.substring("/sdcard".length)
+        clean.equals("/storage/self/primary", ignoreCase = true) -> cleanPrimary
+        clean.startsWith("/storage/self/primary/", ignoreCase = true) ->
+            cleanPrimary + clean.substring("/storage/self/primary".length)
+        else -> clean
+    }
+}
+
+internal fun isFolderInList(folderPath: String, activeFolders: Set<String>): Boolean {
+    val clean = folderPath.trim().trimEnd('/')
+    if (clean.isBlank()) return false
+    return activeFolders.any { it.trim().trimEnd('/').equals(clean, ignoreCase = true) }
+}
+
+internal fun discoverStorageRoots(
+    primaryRoot: File,
+    externalAppDirs: List<File?>,
+    albumFolderPaths: Collection<String>,
+): List<File> {
+    val roots = mutableListOf<File>()
+    val seen = mutableSetOf<String>()
+    val primaryPath = primaryRoot.absolutePath.trimEnd('/').ifBlank { "/storage/emulated/0" }
+
+    fun addRoot(dir: File) {
+        val clean = dir.absolutePath.trimEnd('/')
+        if (clean.isNotBlank() && seen.add(clean.lowercase(Locale.ROOT))) {
+            roots.add(File(clean))
+        }
+    }
+
+    addRoot(File(primaryPath))
+
+    for (dir in externalAppDirs) {
+        if (dir == null) continue
+        val path = dir.absolutePath
+        val rootPath = path.substringBefore("/Android/data")
+        if (rootPath.isNotBlank() && rootPath != path) {
+            val root = File(rootPath)
+            if (root.exists()) addRoot(root)
+        }
+    }
+
+    for (rawPath in albumFolderPaths) {
+        val normalized = normalizeStoragePath(rawPath, primaryPath)
+        val volumeRoot = storageRootOf(normalized) ?: continue
+        addRoot(File(volumeRoot))
+    }
+
+    return roots
+}
+
+/**
+ * Merges direct filesystem subdirectories (when readable) with parent/child directories inferred
+ * from MediaStore album paths so Android 11+ devices without All Files Access can still browse
+ * and select any media folder in primary storage (DCIM, Pictures, Download, etc.) without hitting
+ * Android SAF's ACTION_OPEN_DOCUMENT_TREE privacy block.
+ */
+internal fun buildPickerSubdirectories(
+    currentDir: File,
+    fsChildren: List<File>?,
+    albumFolderPaths: Collection<String>,
+    primaryRootPath: String = "/storage/emulated/0",
+): List<File> {
+    val cleanPrimary = primaryRootPath.trimEnd('/').ifBlank { "/storage/emulated/0" }
+    val currentPath = normalizeStoragePath(currentDir.absolutePath, cleanPrimary)
+    val prefix = if (currentPath == "/") "/" else "$currentPath/"
+    val byLowerName = LinkedHashMap<String, File>()
+
+    fsChildren.orEmpty().forEach { child ->
+        val name = child.name
+        if (name.isNotBlank() && !name.startsWith(".") && child.isDirectory) {
+            byLowerName.putIfAbsent(name.lowercase(Locale.ROOT), child)
+        }
+    }
+
+    for (rawPath in albumFolderPaths) {
+        val normalized = normalizeStoragePath(rawPath, cleanPrimary)
+        if (normalized.length <= prefix.length) continue
+        if (!normalized.startsWith(prefix, ignoreCase = true)) continue
+        val remainder = normalized.substring(prefix.length)
+        val directChildName = remainder.substringBefore('/')
+        if (directChildName.isBlank() || directChildName.startsWith(".")) continue
+        val key = directChildName.lowercase(Locale.ROOT)
+        if (!byLowerName.containsKey(key)) {
+            byLowerName[key] = File(currentPath, directChildName)
+        }
+    }
+
+    return byLowerName.values.sortedWith { a, b ->
+        NaturalOrderComparator.compare(a.name, b.name)
+    }
+}
+
+private fun extractAlbumFolderPaths(albums: List<MediaAlbum>): List<String> {
+    return albums.mapNotNull { album ->
+        album.folderPath.trimEnd('/').ifBlank {
+            album.images.firstOrNull { it.path.isNotBlank() }?.let { File(it.path).parent }
+                ?: File(album.cover.path).parent
+                ?: ""
+        }.takeIf { it.isNotBlank() }
+    }.distinct()
+}
 
 internal fun getPathFromTreeUri(uri: Uri): String? {
     val authority = uri.authority.orEmpty()
@@ -118,35 +246,29 @@ fun ExcludedFoldersDialog(
     val context = LocalContext.current
     var showChooserDialog by remember { mutableStateOf(false) }
     var showAlbumPickerDialog by remember { mutableStateOf(false) }
+    var showStoragePickerDialog by remember { mutableStateOf(false) }
     val isWhitelist = folderFilterMode == FolderFilterMode.WHITELIST
     val activeFolders = if (isWhitelist) includedFolders else excludedFolders
 
-    val openDocumentTreeLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            val resolved = getPathFromTreeUri(uri)
-            if (resolved != null && resolved.isNotBlank()) {
-                val clean = resolved.trimEnd('/')
-                if (clean in activeFolders) {
-                    Toast.makeText(
-                        context,
-                        if (isWhitelist) R.string.dialog_folder_already_whitelisted else R.string.dialog_folder_already_excluded,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    if (isWhitelist) {
-                        onAddIncludedFolder(clean)
-                        Toast.makeText(context, R.string.toast_folder_whitelisted, Toast.LENGTH_SHORT).show()
-                    } else {
-                        onAddExcludedFolder(clean)
-                        Toast.makeText(context, R.string.toast_folder_excluded, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            } else {
-                Toast.makeText(context, R.string.toast_auto_backup_folder_failed, Toast.LENGTH_LONG).show()
-            }
+    fun addFolderPath(rawPath: String): Boolean {
+        val clean = rawPath.trim().trimEnd('/')
+        if (clean.isBlank()) return false
+        if (isFolderInList(clean, activeFolders)) {
+            Toast.makeText(
+                context,
+                if (isWhitelist) R.string.dialog_folder_already_whitelisted else R.string.dialog_folder_already_excluded,
+                Toast.LENGTH_SHORT
+            ).show()
+            return false
         }
+        if (isWhitelist) {
+            onAddIncludedFolder(clean)
+            Toast.makeText(context, R.string.toast_folder_whitelisted, Toast.LENGTH_SHORT).show()
+        } else {
+            onAddExcludedFolder(clean)
+            Toast.makeText(context, R.string.toast_folder_excluded, Toast.LENGTH_SHORT).show()
+        }
+        return true
     }
 
     AlertDialog(
@@ -318,15 +440,7 @@ fun ExcludedFoldersDialog(
                             .fillMaxWidth()
                             .clickable {
                                 showChooserDialog = false
-                                runCatching {
-                                    openDocumentTreeLauncher.launch(null)
-                                }.onFailure {
-                                    Toast.makeText(
-                                        context,
-                                        R.string.toast_no_system_folder_picker,
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
+                                showStoragePickerDialog = true
                             }
                     ) {
                         Row(
@@ -342,7 +456,7 @@ fun ExcludedFoldersDialog(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    stringResource(R.string.exclude_option_system_picker),
+                                    stringResource(R.string.section_folder_view),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -400,7 +514,7 @@ fun ExcludedFoldersDialog(
                                 }
                             }
                             val isAlreadyInList = remember(folderPath, activeFolders) {
-                                folderPath.isNotBlank() && folderPath in activeFolders
+                                isFolderInList(folderPath, activeFolders)
                             }
 
                             Card(
@@ -414,15 +528,7 @@ fun ExcludedFoldersDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable(enabled = !isAlreadyInList) {
-                                        if (folderPath.isNotBlank()) {
-                                            val clean = folderPath.trimEnd('/')
-                                            if (isWhitelist) {
-                                                onAddIncludedFolder(clean)
-                                                Toast.makeText(context, R.string.toast_folder_whitelisted, Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                onAddExcludedFolder(clean)
-                                                Toast.makeText(context, R.string.toast_folder_excluded, Toast.LENGTH_SHORT).show()
-                                            }
+                                        if (addFolderPath(folderPath)) {
                                             showAlbumPickerDialog = false
                                         }
                                     }
@@ -478,4 +584,290 @@ fun ExcludedFoldersDialog(
             }
         )
     }
+
+    if (showStoragePickerDialog) {
+        StorageFolderPickerDialog(
+            isWhitelist = isWhitelist,
+            activeFolders = activeFolders,
+            availableAlbums = availableAlbums,
+            onSelectFolder = { selectedPath ->
+                if (addFolderPath(selectedPath)) {
+                    showStoragePickerDialog = false
+                }
+            },
+            onDismissRequest = { showStoragePickerDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun StorageFolderPickerDialog(
+    isWhitelist: Boolean,
+    activeFolders: Set<String>,
+    availableAlbums: List<MediaAlbum>,
+    onSelectFolder: (String) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val albumFolderPaths = remember(availableAlbums) { extractAlbumFolderPaths(availableAlbums) }
+    val primaryRoot = remember {
+        Environment.getExternalStorageDirectory()?.takeIf { it.exists() }
+            ?: File("/storage/emulated/0")
+    }
+    val storageRoots = remember(primaryRoot, albumFolderPaths) {
+        val externalDirs = runCatching {
+            ContextCompat.getExternalFilesDirs(context, null).toList()
+        }.getOrDefault(emptyList())
+        discoverStorageRoots(primaryRoot, externalDirs, albumFolderPaths)
+    }
+
+    var currentDir by remember(storageRoots) {
+        mutableStateOf(storageRoots.firstOrNull() ?: primaryRoot)
+    }
+    var subdirectories by remember { mutableStateOf<List<File>>(emptyList()) }
+    var hasAllFilesAccess by remember { mutableStateOf(StorageAccess.hasWriteAccess(context)) }
+    var reloadNonce by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val nowGranted = StorageAccess.hasWriteAccess(context)
+                if (nowGranted != hasAllFilesAccess) {
+                    hasAllFilesAccess = nowGranted
+                    reloadNonce++
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(currentDir, albumFolderPaths, reloadNonce) {
+        subdirectories = withContext(Dispatchers.IO) {
+            val fsChildren = runCatching { currentDir.listFiles()?.toList() }.getOrNull()
+            buildPickerSubdirectories(
+                currentDir = currentDir,
+                fsChildren = fsChildren,
+                albumFolderPaths = albumFolderPaths,
+                primaryRootPath = primaryRoot.absolutePath,
+            )
+        }
+    }
+
+    val isAtRoot = remember(currentDir, storageRoots) {
+        val clean = currentDir.absolutePath.trimEnd('/')
+        storageRoots.any { it.absolutePath.trimEnd('/').equals(clean, ignoreCase = true) } ||
+            currentDir.parentFile == null
+    }
+    val currentAlreadyAdded = remember(currentDir, activeFolders) {
+        isFolderInList(currentDir.absolutePath, activeFolders)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = {
+            Text(
+                stringResource(
+                    if (isWhitelist) R.string.dialog_add_whitelisted_folder_title
+                    else R.string.dialog_add_excluded_folder_title
+                )
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (storageRoots.size > 1) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(storageRoots, key = { it.absolutePath }) { root ->
+                            val isSelected = currentDir.absolutePath.equals(root.absolutePath, ignoreCase = true) ||
+                                currentDir.absolutePath.startsWith(root.absolutePath + "/", ignoreCase = true)
+                            val isSd = !root.absolutePath.equals(primaryRoot.absolutePath, ignoreCase = true) &&
+                                !root.absolutePath.startsWith("/data")
+                            MinisFilterChip(
+                                selected = isSelected,
+                                onClick = { currentDir = root },
+                                colors = minisFilterChipColors(),
+                                leadingIcon = {
+                                    Icon(
+                                        if (isSd) Icons.Outlined.SdCard else Icons.Outlined.Storage,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        if (isSd) stringResource(R.string.storage_sd_card)
+                                        else stringResource(R.string.storage_internal)
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Current directory path bar + Up navigation
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (!isAtRoot && currentDir.parentFile != null) {
+                        IconButton(
+                            onClick = { currentDir.parentFile?.let { currentDir = it } },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(R.string.folder_up),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = currentDir.absolutePath,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                if (subdirectories.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.folder_section_folders, 0),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp)
+                    ) {
+                        items(subdirectories, key = { it.absolutePath }) { child ->
+                            val alreadyInList = isFolderInList(child.absolutePath, activeFolders)
+                            Card(
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                        alpha = if (alreadyInList) 0.25f else 0.5f
+                                    )
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { currentDir = child }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Folder,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Text(
+                                        text = child.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = { onSelectFolder(child.absolutePath) },
+                                        enabled = !alreadyInList
+                                    ) {
+                                        Icon(
+                                            imageVector = if (alreadyInList) Icons.Outlined.Check else Icons.Outlined.Add,
+                                            contentDescription = stringResource(
+                                                if (isWhitelist) R.string.action_add_whitelisted_folder
+                                                else R.string.action_add_excluded_folder
+                                            ),
+                                            tint = if (alreadyInList) {
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // On Android 11+, Scoped Storage hides non-media/empty folders from File.listFiles().
+                // Media folders from MediaStore are already shown above; offer 1-tap Settings shortcut
+                // if the user also wants to browse empty/non-media directories.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasAllFilesAccess) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                                    data = Uri.parse("package:${context.packageName}")
+                                }
+                                runCatching { context.startActivity(intent) }.onFailure {
+                                    runCatching {
+                                        context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                                    }
+                                }
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_storage_access_title),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.action_grant),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSelectFolder(currentDir.absolutePath) },
+                enabled = !isAtRoot && !currentAlreadyAdded
+            ) {
+                Text(
+                    stringResource(
+                        if (isWhitelist) R.string.action_add_whitelisted_folder
+                        else R.string.action_add_excluded_folder
+                    )
+                )
+            }
+        }
+    )
 }

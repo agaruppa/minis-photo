@@ -1,0 +1,1 @@
+• Fix folder filter selection in primary storage on Android 11+: replace the system SAF picker (which Android blocks for primary storage, Download, and media root folders) with an in-app storage folder browser supporting both primary storage and SD cards without requiring extra permissions
