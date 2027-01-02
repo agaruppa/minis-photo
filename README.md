@@ -4,7 +4,7 @@
 
 - Пакет: `io.github.agaruppa.minisphoto`
 - Приложение: «Minis Photo»
-- Версия: 1.0.3 (versionCode 4)
+- Версия: 1.0.4 (versionCode 5)
 - Исходники: https://github.com/agaruppa/minis-photo (ветка `minis`)
 - Обратная связь и баги: https://github.com/agaruppa/minis-photo/issues
 - Свой F-Droid-репозиторий: https://agaruppa.github.io/fdroid/repo

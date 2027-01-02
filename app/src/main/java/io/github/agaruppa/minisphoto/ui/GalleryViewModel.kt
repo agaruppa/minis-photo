@@ -59,7 +59,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     private val albumRepository = AlbumRepository(application)
     private val settingsPreferences = SettingsPreferences(application)
     private val preferences = application.getSharedPreferences("gallery", 0)
-    private val _uiState = MutableStateFlow(GalleryUiState(loading = true, trashed = trashRepository.trashedMedia.value))
+    private val _uiState = MutableStateFlow(GalleryUiState(trashed = trashRepository.trashedMedia.value))
     val uiState: StateFlow<GalleryUiState> = _uiState.asStateFlow()
     private val _favorites = MutableStateFlow(
         preferences.getStringSet("favorites", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
@@ -1059,6 +1059,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     refreshTrashOnly()
                 }
+                _uiState.update { if (it.loading) it.copy(loading = false) else it }
                 scheduleExifDateEnrichment(_uiState.value.images)
             } else {
                 refresh(showLoading = false)

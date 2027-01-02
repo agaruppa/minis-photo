@@ -1,0 +1,1 @@
+• Fix pull-to-refresh spinner stuck spinning at the top of the Media screen on startup when loading from snapshot cache
