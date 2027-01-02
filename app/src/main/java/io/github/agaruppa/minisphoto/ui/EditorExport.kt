@@ -557,10 +557,14 @@ internal suspend fun performOverwriteWrite(
         // keep throwing SecurityException: EditorScreen catches it, asks for
         // MediaStore.createWriteRequest consent and retries. The retry arrives here again with the
         // same hasWriteAccess answer (consent is per item, not a storage permission), so it takes
-        // the URI branch again and this time openOutputStream succeeds.
-        if (targetFile != null && isOnPrimaryStorage(targetFile) && StorageAccess.hasWriteAccess(context)) {
-            if (!writeViaTempFile(targetFile, bytes, tags)) return@withContext false
-        } else {
+        // the URI branch again and this time openOutputStream succeeds. A direct write that still
+        // fails (EACCES, stale path, read-only dir) falls through to the same URI branch instead
+        // of dead-ending in "could not save".
+        val writtenDirectly = targetFile != null &&
+            isOnPrimaryStorage(targetFile) &&
+            StorageAccess.hasWriteAccess(context) &&
+            writeViaTempFile(targetFile, bytes, tags)
+        if (!writtenDirectly) {
             val written = context.contentResolver.openOutputStream(targetUri)?.use { out ->
                 out.write(bytes)
                 true
