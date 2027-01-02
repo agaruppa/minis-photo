@@ -1,0 +1,1 @@
+• Add content:// and file:// schemes to ACTION_VIEW and REVIEW intent filters so Minis Photo appears in Android's "Open with" dialog and can be set as the default image & video viewer
